@@ -40,7 +40,6 @@ public class BackupRegressionTests
     [InlineData("mediaLists")]
     [InlineData("mediaListItems")]
     [InlineData("activityEvents")]
-    [InlineData("trackedMediaReleases")]
     [InlineData("releaseNotifications")]
     [InlineData("knownSeasons")]
     [InlineData("torrentBookmarks")]

@@ -14,7 +14,8 @@ public class MediaController(
     ApiDbContext context,
     UserMediaService mediaService,
     ActivityService activityService,
-    WatchHistoryService watchHistoryService) : ControllerBase
+    WatchHistoryService watchHistoryService,
+    ReleaseTrackingService releaseTracking) : ControllerBase
 {
     [HttpGet("states")]
     public async Task<ActionResult<List<UserStateDto>>> GetStates([FromQuery] string tmdbIds, [FromQuery, RegularExpression("(?i)^(movie|show|tv)$")] string type = "movie")
@@ -137,10 +138,12 @@ public class MediaController(
             return BadRequest("Déjà dans la watchlist");
 
         UserMedia um = await mediaService.EnsureUserMedia(tmdbId, mediaType, dto?.PosterPath, dto?.Runtime, dto?.Genres, dto?.Title);
-        context.MediaListItems.Add(new MediaListItem(watchlist.Id, tmdbId, mediaType, dto?.PosterPath ?? um.PosterPath, dto?.Title ?? um.Title)
+        MediaListItem item = new(watchlist.Id, tmdbId, mediaType, dto?.PosterPath ?? um.PosterPath, dto?.Title ?? um.Title)
         {
             MediaList = watchlist
-        });
+        };
+        context.MediaListItems.Add(item);
+        await releaseTracking.TryResolveOnAdd(item, HttpContext.RequestAborted);
         watchlist.UpdatedAt = DateTime.UtcNow;
         activityService.Log(ActivityType.AddedToList, tmdbId, mediaType, dto?.PosterPath ?? um.PosterPath, watchlist.Id, watchlist.Name);
         await context.SaveChangesAsync();

@@ -222,7 +222,7 @@ public class ListSearchRegressionTests
         int page = 1, string type = "all", string? search = null)
     {
         var controller = new MediaListsController(context, new MediaListService(context),
-            new UserMediaService(context), new ActivityService(context));
+            new UserMediaService(context), new ActivityService(context), ReleaseRegressionTests.Tracking(context));
         return route switch
         {
             "seen" => await controller.GetSeenItems(page, type, search),

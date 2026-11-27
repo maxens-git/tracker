@@ -264,6 +264,12 @@ namespace TrackerApi.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("varchar(500)");
 
+                    b.Property<DateOnly?>("ReleaseDate")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime?>("ReleaseDateCheckedAt")
+                        .HasColumnType("datetime(6)");
+
                     b.Property<string>("Title")
                         .HasMaxLength(500)
                         .HasColumnType("varchar(500)");
@@ -420,40 +426,6 @@ namespace TrackerApi.Migrations
                     b.ToTable("TorrentBookmarks");
                 });
 
-            modelBuilder.Entity("Tracker.Models.TrackedMediaRelease", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
-
-                    b.Property<DateTime>("AddedAt")
-                        .HasColumnType("datetime(6)");
-
-                    b.Property<int>("MediaType")
-                        .HasColumnType("int");
-
-                    b.Property<string>("PosterPath")
-                        .HasMaxLength(500)
-                        .HasColumnType("varchar(500)");
-
-                    b.Property<string>("Title")
-                        .IsRequired()
-                        .HasMaxLength(300)
-                        .HasColumnType("varchar(300)");
-
-                    b.Property<int>("TmdbId")
-                        .HasColumnType("int");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("TmdbId", "MediaType")
-                        .IsUnique();
-
-                    b.ToTable("TrackedMediaReleases");
-                });
-
             modelBuilder.Entity("Tracker.Models.UserEpisode", b =>
                 {
                     b.Property<int>("Id")
@@ -481,6 +453,7 @@ namespace TrackerApi.Migrations
                         .HasColumnType("int");
 
                     b.Property<int>("WatchCount")
+                        .IsConcurrencyToken()
                         .HasColumnType("int");
 
                     b.HasKey("Id");
@@ -555,6 +528,7 @@ namespace TrackerApi.Migrations
                         .HasColumnType("int");
 
                     b.Property<int>("WatchCount")
+                        .IsConcurrencyToken()
                         .HasColumnType("int");
 
                     b.HasKey("Id");

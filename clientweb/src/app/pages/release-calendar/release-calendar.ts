@@ -136,7 +136,8 @@ export class ReleaseCalendar implements OnInit {
     if (this.removing().has(key)) return;
     this.removeError.set(false);
     this.removing.update(values => new Set(values).add(key));
-    this.api.removeTrackedMedia(item.tmdbId, item.type).pipe(
+    // Le suivi découle de la watchlist : arrêter de suivre = retirer de la watchlist.
+    this.api.removeFromWatchlist(item.tmdbId, item.type).pipe(
       takeUntilDestroyed(this.destroyRef),
       finalize(() => this.removing.update(values => {
         const next = new Set(values);

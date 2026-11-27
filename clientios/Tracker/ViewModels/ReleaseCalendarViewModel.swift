@@ -60,7 +60,8 @@ final class ReleaseCalendarViewModel {
 
     func remove(_ item: ReleaseCalendarItem) async {
         do {
-            try await api.removeTrackedMedia(tmdbId: item.tmdbId, type: item.type)
+            // Le suivi découle de la watchlist : arrêter de suivre = retirer de la watchlist.
+            try await api.removeFromWatchlist(tmdbId: item.tmdbId, type: item.type)
             if NotificationPreferences.delivery == .tracker {
                 await LocalNotificationService.shared.cancel(tmdbId: item.tmdbId, type: item.type)
             }

@@ -31,7 +31,7 @@ public class TmdbReleaseService(HttpClient http, ApiDbContext context, IConfigur
         string.IsNullOrWhiteSpace(value) ? (fallback ?? string.Empty) : value;
 
     public async Task<List<ReleaseCandidate>> GetUpcomingReleases(
-        TrackedMediaRelease media,
+        TrackedMedia media,
         DateOnly today,
         int daysAhead,
         CancellationToken cancellationToken)
@@ -58,8 +58,31 @@ public class TmdbReleaseService(HttpClient http, ApiDbContext context, IConfigur
         }
     }
 
+    /// <summary>
+    /// Date de sortie principale d'un média (film : <c>release_date</c>, série :
+    /// <c>first_air_date</c>). Renvoie <c>null</c> si aucune clé TMDB n'est configurée ;
+    /// <see cref="ReleaseDateLookup.Found"/> vaut <c>false</c> si TMDB ne connaît pas le média.
+    /// </summary>
+    public async Task<ReleaseDateLookup?> GetReleaseDate(int tmdbId, MediaType mediaType, CancellationToken cancellationToken)
+    {
+        (string apiKey, _, _) = await ResolveConfig(cancellationToken);
+        if (string.IsNullOrWhiteSpace(apiKey))
+            return null;
+
+        string path = mediaType == MediaType.Movie ? $"/movie/{tmdbId}" : $"/tv/{tmdbId}";
+        using HttpResponseMessage response = await http.GetAsync(await BuildUri(path, cancellationToken), cancellationToken);
+        if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
+            return new ReleaseDateLookup(false, null);
+        response.EnsureSuccessStatusCode();
+
+        await using Stream stream = await response.Content.ReadAsStreamAsync(cancellationToken);
+        using JsonDocument doc = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
+        return new ReleaseDateLookup(true,
+            ReadDate(doc.RootElement, mediaType == MediaType.Movie ? "release_date" : "first_air_date"));
+    }
+
     private async Task<List<ReleaseCandidate>> GetMovieReleases(
-        TrackedMediaRelease media,
+        TrackedMedia media,
         DateOnly today,
         DateOnly maxDate,
         CancellationToken cancellationToken)
@@ -121,7 +144,7 @@ public class TmdbReleaseService(HttpClient http, ApiDbContext context, IConfigur
     }
 
     private async Task<List<ReleaseCandidate>> GetShowReleases(
-        TrackedMediaRelease media,
+        TrackedMedia media,
         DateOnly today,
         DateOnly maxDate,
         CancellationToken cancellationToken)
@@ -182,7 +205,7 @@ public class TmdbReleaseService(HttpClient http, ApiDbContext context, IConfigur
     }
 
     private async Task AddSeasonEpisodes(
-        TrackedMediaRelease media,
+        TrackedMedia media,
         string showTitle,
         string? posterPath,
         int seasonNumber,
@@ -200,7 +223,7 @@ public class TmdbReleaseService(HttpClient http, ApiDbContext context, IConfigur
     }
 
     private static void AddEpisodeRelease(
-        TrackedMediaRelease media,
+        TrackedMedia media,
         string showTitle,
         string? posterPath,
         JsonElement episode,
@@ -262,3 +285,5 @@ public class TmdbReleaseService(HttpClient http, ApiDbContext context, IConfigur
             ? number
             : null;
 }
+
+public record ReleaseDateLookup(bool Found, DateOnly? Date);

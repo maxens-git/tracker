@@ -17,7 +17,6 @@ public class ApiDbContext : DbContext
     public DbSet<MediaListItem> MediaListItems { get; set; } = null!;
     public DbSet<ActivityEvent> ActivityEvents { get; set; } = null!;
     public DbSet<AppSettings> Settings { get; set; } = null!;
-    public DbSet<TrackedMediaRelease> TrackedMediaReleases { get; set; } = null!;
     public DbSet<ReleaseNotification> ReleaseNotifications { get; set; } = null!;
     public DbSet<KnownSeason> KnownSeasons { get; set; } = null!;
     public DbSet<SystemLogEntry> SystemLogEntries { get; set; } = null!;
@@ -76,10 +75,6 @@ public class ApiDbContext : DbContext
 
         modelBuilder.Entity<ActivityEvent>()
             .HasIndex(e => e.CreatedAt);
-
-        modelBuilder.Entity<TrackedMediaRelease>()
-            .HasIndex(m => new { m.TmdbId, m.MediaType })
-            .IsUnique();
 
         modelBuilder.Entity<ReleaseNotification>()
             .HasIndex(n => new { n.TmdbId, n.MediaType, n.ReleaseKey })

@@ -16,7 +16,7 @@ const show = {
 function setup() {
   const api = {
     trackedMedia: vi.fn(() => of([tracked])),
-    removeTrackedMedia: vi.fn(() => of(undefined)),
+    removeFromWatchlist: vi.fn(() => of(undefined)),
   };
   const tmdb = {
     show: vi.fn(() => of(show)),
@@ -71,7 +71,7 @@ describe('Release calendar consistency', () => {
   it('keeps displayed releases and reports a failed unfollow request', () => {
     const { calendar, api } = setup();
     calendar.load();
-    api.removeTrackedMedia.mockReturnValue(throwError(() => new Error('API unavailable')));
+    api.removeFromWatchlist.mockReturnValue(throwError(() => new Error('API unavailable')));
     calendar.remove(calendar.items()[0], new Event('click'));
     expect(calendar.removeError()).toBe(true);
     expect(calendar.items()).toHaveLength(2);

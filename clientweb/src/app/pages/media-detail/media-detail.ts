@@ -54,7 +54,6 @@ interface MediaDetailData {
   similar: MediaItem[];
   state: UserState[];
   lists: MediaListSummary[];
-  tracked: boolean;
   episodesSeen?: EpisodeSeenDto[];
 }
 
@@ -108,8 +107,6 @@ export class MediaDetail implements OnInit {
   listCreateError = signal<string | null>(null);
   episodePending = signal<Set<string>>(new Set());
   seasonPending = signal<Set<number>>(new Set());
-  releaseTracked = signal(false);
-  releasePending = signal(false);
   newListName = '';
   newListDescription = '';
 
@@ -169,8 +166,6 @@ export class MediaDetail implements OnInit {
     this.userState.set({ tmdbId, seen: false, watchCount: 0, liked: false, listIds: [] });
     this.watchDialogOpen.set(false);
     this.watchDialogTarget.set(null);
-    this.releaseTracked.set(false);
-    this.releasePending.set(false);
   }
 
   /** Charge en parallèle les données d'un film. Seul `data` est bloquant, le reste est optionnel. */
@@ -182,7 +177,6 @@ export class MediaDetail implements OnInit {
       similar: this.similarWithStates$(this.tmdb.similarMovies(tmdbId)),
       state: this.userState$(tmdbId),
       lists: this.lists$(),
-      tracked: this.trackedState$(tmdbId),
     });
   }
 
@@ -195,7 +189,6 @@ export class MediaDetail implements OnInit {
       similar: this.similarWithStates$(this.tmdb.similarShows(tmdbId)),
       state: this.userState$(tmdbId),
       lists: this.lists$(),
-      tracked: this.trackedState$(tmdbId),
       episodesSeen: this.api.showEpisodes(tmdbId),
     });
   }
@@ -221,12 +214,6 @@ export class MediaDetail implements OnInit {
     return this.api.lists();
   }
 
-  private trackedState$(tmdbId: number): Observable<boolean> {
-    return this.api.trackedMediaState(tmdbId, this.mediaType()).pipe(
-      map(state => state.tracked),
-    );
-  }
-
   /** Déverse le résultat du chargement dans les signaux de la page. */
   private applyLoadedData(result: MediaDetailData) {
     const { data, credits, videos, similar, state, lists } = result;
@@ -235,7 +222,6 @@ export class MediaDetail implements OnInit {
     this.videos.set(videos);
     this.similar.set(similar);
     this.lists.set(lists);
-    this.releaseTracked.set(result.tracked);
 
     if (this.isMovie) {
       this.movie.set(data as TmdbMovie);
@@ -245,27 +231,6 @@ export class MediaDetail implements OnInit {
 
     this.loading.set(false);
     window.scrollTo({ top: 0 });
-  }
-
-  toggleReleaseTracking() {
-    if (this.releasePending()) return;
-    this.releasePending.set(true);
-    const tracked = this.releaseTracked();
-    const tmdbId = this.userState().tmdbId;
-    const type = this.mediaType();
-    const title = this.isMovie ? (this.movie()?.title ?? 'Film') : (this.show()?.name ?? 'Série');
-    const posterPath = this.currentPosterPath();
-
-    const request = tracked
-      ? this.api.removeTrackedMedia(tmdbId, type)
-      : this.api.addTrackedMedia({ tmdbId, mediaType: type, title, posterPath });
-
-    this.runOptimistic(
-      () => this.releaseTracked.set(!tracked),
-      () => this.releaseTracked.set(tracked),
-      request,
-      () => this.releasePending.set(false),
-    );
   }
 
   /** Initialise les signaux propres aux séries : saisons réelles et map des épisodes vus. */

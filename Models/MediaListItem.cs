@@ -37,4 +37,14 @@ public class MediaListItem
     public string? Title { get; set; }
 
     public DateTime AddedAt { get; set; } = DateTime.UtcNow;
+
+    /// <summary>
+    /// Date de sortie TMDB (film : <c>release_date</c>, série : <c>first_air_date</c>),
+    /// résolue en tâche de fond par <see cref="Services.WatchlistReleaseDateWorker"/>.
+    /// Null = inconnue (pas encore annoncée) ou pas encore résolue.
+    /// </summary>
+    public DateOnly? ReleaseDate { get; set; }
+
+    /// <summary>Dernière résolution réussie de <see cref="ReleaseDate"/> ; null = jamais résolue.</summary>
+    public DateTime? ReleaseDateCheckedAt { get; set; }
 }

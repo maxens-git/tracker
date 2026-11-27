@@ -36,7 +36,7 @@ struct ReleaseCalendarView: View {
                 ProgressView()
             } else if viewModel.trackedCount == 0 && !viewModel.isLoading {
                 ContentUnavailableView("Aucun média suivi", systemImage: "bell",
-                                       description: Text("Ajoutez un film ou une série depuis sa fiche détail."))
+                                       description: Text("Les films et séries ajoutés à la watchlist avant leur sortie apparaissent ici."))
             } else if viewModel.items.isEmpty && viewModel.pendingItems.isEmpty && !viewModel.isLoading {
                 ContentUnavailableView("Aucune sortie à venir", systemImage: "calendar",
                                        description: Text("Les médias suivis sont enregistrés, mais TMDB ne remonte pas encore de prochaine date."))
@@ -107,7 +107,7 @@ struct ReleaseCalendarView: View {
             Button(role: .destructive) {
                 Task { await viewModel.remove(item) }
             } label: {
-                Label("Ne plus suivre", systemImage: "bell.slash")
+                Label("Retirer de la watchlist", systemImage: "bookmark.slash")
             }
         }
     }

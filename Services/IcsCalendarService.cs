@@ -10,14 +10,15 @@ using Tracker.Models;
 namespace Tracker.Services;
 
 /// <summary>
-/// Génère un flux iCalendar (.ics) des prochaines sorties des médias suivis,
+/// Génère un flux iCalendar (.ics) des prochaines sorties des médias suivis
+/// (watchlist, voir <see cref="ReleaseTrackingService"/>),
 /// destiné à un abonnement calendrier (webcal). Le contenu reflète l'état actuel
 /// de la base : un média retiré disparaît du flux — donc du calendrier abonné au
 /// prochain rafraîchissement. Le résultat est mis en cache pour éviter de
 /// solliciter TMDB à chaque requête d'abonnement (iOS rafraîchit périodiquement).
 /// </summary>
 public class IcsCalendarService(
-    ApiDbContext context,
+    ReleaseTrackingService tracking,
     TmdbReleaseService releases,
     IMemoryCache cache,
     IConfiguration configuration)
@@ -27,8 +28,7 @@ public class IcsCalendarService(
 
     public async Task<string> BuildIcsAsync(CancellationToken cancellationToken)
     {
-        List<TrackedMediaRelease> tracked = await context.TrackedMediaReleases.AsNoTracking()
-            .OrderBy(m => m.Id).ToListAsync(cancellationToken);
+        List<TrackedMedia> tracked = (await tracking.GetTracked(cancellationToken)).OrderBy(m => m.Id).ToList();
         DateOnly today = DateOnly.FromDateTime(DateTime.Now);
 
         if (cacheMinutes == 0)
@@ -46,10 +46,10 @@ public class IcsCalendarService(
         }) ?? string.Empty;
     }
 
-    private async Task<string> GenerateAsync(List<TrackedMediaRelease> tracked, DateOnly today, CancellationToken cancellationToken)
+    private async Task<string> GenerateAsync(List<TrackedMedia> tracked, DateOnly today, CancellationToken cancellationToken)
     {
         List<ReleaseCandidate> candidates = [];
-        foreach (TrackedMediaRelease media in tracked)
+        foreach (TrackedMedia media in tracked)
             candidates.AddRange(await releases.GetUpcomingReleases(media, today, daysAhead, cancellationToken));
 
         // Dédoublonnage global par clé (un même épisode peut remonter pour plusieurs médias).

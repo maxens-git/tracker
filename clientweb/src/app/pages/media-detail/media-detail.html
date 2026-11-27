@@ -146,14 +146,6 @@
             (click)="toggleWatchlist()"></button>
 
           <button pButton type="button"
-            [icon]="releaseTracked() ? 'pi pi-bell-fill' : 'pi pi-bell'"
-            [label]="releaseTracked() ? 'Sortie suivie' : 'Suivre sortie'"
-            [outlined]="!releaseTracked()"
-            [severity]="releaseTracked() ? 'warn' : 'secondary'"
-            [disabled]="releasePending()"
-            (click)="toggleReleaseTracking()"></button>
-
-          <button pButton type="button"
             icon="pi pi-list"
             label="Listes"
             [outlined]="!inAnyCustomList"

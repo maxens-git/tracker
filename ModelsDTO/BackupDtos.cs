@@ -38,8 +38,6 @@ public class DatabaseBackup
     [JsonRequired]
     public List<ActivityEvent> ActivityEvents { get; set; } = new();
     [JsonRequired]
-    public List<TrackedMediaRelease> TrackedMediaReleases { get; set; } = new();
-    [JsonRequired]
     public List<ReleaseNotification> ReleaseNotifications { get; set; } = new();
     [JsonRequired]
     public List<KnownSeason> KnownSeasons { get; set; } = new();

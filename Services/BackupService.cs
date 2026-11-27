@@ -60,7 +60,6 @@ public class BackupService(ApiDbContext context, ILogger<BackupService> logger)
             MediaLists = await context.MediaLists.AsNoTracking().OrderBy(e => e.Id).ToListAsync(cancellationToken),
             MediaListItems = await context.MediaListItems.AsNoTracking().OrderBy(e => e.Id).ToListAsync(cancellationToken),
             ActivityEvents = await context.ActivityEvents.AsNoTracking().OrderBy(e => e.Id).ToListAsync(cancellationToken),
-            TrackedMediaReleases = await context.TrackedMediaReleases.AsNoTracking().OrderBy(e => e.Id).ToListAsync(cancellationToken),
             ReleaseNotifications = await context.ReleaseNotifications.AsNoTracking().OrderBy(e => e.Id).ToListAsync(cancellationToken),
             KnownSeasons = await context.KnownSeasons.AsNoTracking().OrderBy(e => e.Id).ToListAsync(cancellationToken),
             TorrentBookmarks = await context.TorrentBookmarks.AsNoTracking().OrderBy(e => e.Id).ToListAsync(cancellationToken),
@@ -115,7 +114,6 @@ public class BackupService(ApiDbContext context, ILogger<BackupService> logger)
                 await context.UserEpisodes.ExecuteDeleteAsync(cancellationToken);
                 await context.MediaLists.ExecuteDeleteAsync(cancellationToken);
                 await context.ActivityEvents.ExecuteDeleteAsync(cancellationToken);
-                await context.TrackedMediaReleases.ExecuteDeleteAsync(cancellationToken);
                 await context.ReleaseNotifications.ExecuteDeleteAsync(cancellationToken);
                 await context.KnownSeasons.ExecuteDeleteAsync(cancellationToken);
                 await context.TorrentBookmarks.ExecuteDeleteAsync(cancellationToken);
@@ -132,7 +130,6 @@ public class BackupService(ApiDbContext context, ILogger<BackupService> logger)
                 context.MediaLists.AddRange(backup.MediaLists);
                 context.MediaListItems.AddRange(backup.MediaListItems);
                 context.ActivityEvents.AddRange(backup.ActivityEvents);
-                context.TrackedMediaReleases.AddRange(backup.TrackedMediaReleases);
                 context.ReleaseNotifications.AddRange(backup.ReleaseNotifications);
                 context.KnownSeasons.AddRange(backup.KnownSeasons);
                 context.TorrentBookmarks.AddRange(backup.TorrentBookmarks);
@@ -166,7 +163,6 @@ public class BackupService(ApiDbContext context, ILogger<BackupService> logger)
             ["mediaLists"] = backup.MediaLists.Count,
             ["mediaListItems"] = backup.MediaListItems.Count,
             ["activityEvents"] = backup.ActivityEvents.Count,
-            ["trackedMediaReleases"] = backup.TrackedMediaReleases.Count,
             ["releaseNotifications"] = backup.ReleaseNotifications.Count,
             ["knownSeasons"] = backup.KnownSeasons.Count,
             ["torrentBookmarks"] = backup.TorrentBookmarks.Count,
@@ -207,7 +203,6 @@ public class BackupService(ApiDbContext context, ILogger<BackupService> logger)
         ValidateRows(backup.MediaLists, l => l.Id, nameof(backup.MediaLists));
         ValidateRows(backup.MediaListItems, i => i.Id, nameof(backup.MediaListItems));
         ValidateRows(backup.ActivityEvents, e => e.Id, nameof(backup.ActivityEvents));
-        ValidateRows(backup.TrackedMediaReleases, r => r.Id, nameof(backup.TrackedMediaReleases));
         ValidateRows(backup.ReleaseNotifications, n => n.Id, nameof(backup.ReleaseNotifications));
         ValidateRows(backup.KnownSeasons, s => s.Id, nameof(backup.KnownSeasons));
         ValidateRows(backup.TorrentBookmarks, b => b.Id, nameof(backup.TorrentBookmarks));

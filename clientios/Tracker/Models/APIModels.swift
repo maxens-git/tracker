@@ -182,12 +182,6 @@ struct TrackedMedia: Codable, Identifiable, Hashable {
     var type: MediaType { mediaType == "tv" ? .tv : .movie }
 }
 
-struct TrackedMediaState: Decodable {
-    let tmdbId: Int
-    let mediaType: String
-    let tracked: Bool
-}
-
 /// URL d'abonnement au calendrier des sorties (flux .ics) fournie par le backend.
 struct CalendarInfo: Decodable {
     let webcalUrl: String

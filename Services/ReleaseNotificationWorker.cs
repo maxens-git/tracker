@@ -42,8 +42,10 @@ public class ReleaseNotificationWorker(
 
             TmdbReleaseService tmdb = scope.ServiceProvider.GetRequiredService<TmdbReleaseService>();
             NtfyService ntfy = scope.ServiceProvider.GetRequiredService<NtfyService>();
-            bool releasesSucceeded = await NotifyUpcoming(context, tmdb, ntfy, settings!, today, cancellationToken);
-            bool seasonsSucceeded = await DetectNewSeasons(context, tmdb, ntfy, settings!, today, cancellationToken);
+            List<TrackedMedia> tracked = await scope.ServiceProvider.GetRequiredService<ReleaseTrackingService>()
+                .GetTracked(cancellationToken);
+            bool releasesSucceeded = await NotifyUpcoming(context, tmdb, ntfy, settings!, tracked, today, cancellationToken);
+            bool seasonsSucceeded = await DetectNewSeasons(context, tmdb, ntfy, settings!, tracked, today, cancellationToken);
 
             // Les envois réussis sont dédupliqués en base ; les échecs doivent pouvoir
             // être retentés au prochain passage, même si leur sortie est aujourd'hui.
@@ -82,16 +84,16 @@ public class ReleaseNotificationWorker(
         TmdbReleaseService tmdb,
         NtfyService ntfy,
         AppSettings settings,
+        List<TrackedMedia> tracked,
         DateOnly today,
         CancellationToken cancellationToken)
     {
-        List<TrackedMediaRelease> tracked = await context.TrackedMediaReleases.ToListAsync(cancellationToken);
         int daysAhead = Math.Clamp(settings.NotifyDaysAhead, 0, 30);
         logger.LogInformation("Vérification des sorties à venir: {Count} médias suivis, fenêtre {DaysAhead} jours.",
             tracked.Count, daysAhead);
 
         bool succeeded = true;
-        foreach (TrackedMediaRelease media in tracked)
+        foreach (TrackedMedia media in tracked)
         {
             List<ReleaseCandidate> releases;
             try
@@ -164,16 +166,15 @@ public class ReleaseNotificationWorker(
         TmdbReleaseService tmdb,
         NtfyService ntfy,
         AppSettings settings,
+        List<TrackedMedia> tracked,
         DateOnly today,
         CancellationToken cancellationToken)
     {
-        List<TrackedMediaRelease> shows = await context.TrackedMediaReleases
-            .Where(m => m.MediaType == MediaType.Show)
-            .ToListAsync(cancellationToken);
+        List<TrackedMedia> shows = tracked.Where(m => m.MediaType == MediaType.Show).ToList();
         logger.LogInformation("Vérification des nouvelles saisons: {Count} série(s) suivie(s).", shows.Count);
 
         bool succeeded = true;
-        foreach (TrackedMediaRelease media in shows)
+        foreach (TrackedMedia media in shows)
         {
             List<SeasonInfo> seasons;
             try

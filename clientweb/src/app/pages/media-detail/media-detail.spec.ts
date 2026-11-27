@@ -31,7 +31,6 @@ describe('MediaDetail API consistency', () => {
     return {
       states: vi.fn(() => of([{ tmdbId: 42, seen: true, watchCount: 3, liked: false, listIds: [] }])),
       lists: vi.fn(() => of([])),
-      trackedMediaState: vi.fn(() => of({ tracked: false })),
       showEpisodes: vi.fn(() => of([{ seasonNumber: 1, episodeNumber: 1, seen: true, watchCount: 2 }])),
       markSeen: vi.fn(() => of({})),
       markSeasonSeen: vi.fn(() => of({})),

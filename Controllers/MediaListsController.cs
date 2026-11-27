@@ -14,7 +14,8 @@ public class MediaListsController(
     ApiDbContext context,
     MediaListService mediaListService,
     UserMediaService userMediaService,
-    ActivityService activityService) : ControllerBase
+    ActivityService activityService,
+    ReleaseTrackingService releaseTracking) : ControllerBase
 {
     [HttpGet]
     public async Task<ActionResult<IEnumerable<MediaListSummaryDto>>> GetAll()
@@ -122,7 +123,11 @@ public class MediaListsController(
 
         UserMedia um = await userMediaService.EnsureUserMedia(dto.TmdbId, mediaType, dto.PosterPath, genres: dto.Genres, title: dto.Title);
 
-        context.MediaListItems.Add(new MediaListItem(id, dto.TmdbId, mediaType, dto.PosterPath ?? um.PosterPath, dto.Title ?? um.Title));
+        MediaListItem item = new(id, dto.TmdbId, mediaType, dto.PosterPath ?? um.PosterPath, dto.Title ?? um.Title);
+        context.MediaListItems.Add(item);
+        // La watchlist alimente le suivi des sorties (voir ReleaseTrackingService).
+        if (list.IsSystem && list.Name == SystemLists.Watchlist)
+            await releaseTracking.TryResolveOnAdd(item, HttpContext.RequestAborted);
 
         list.UpdatedAt = DateTime.UtcNow;
         activityService.Log(ActivityType.AddedToList, dto.TmdbId, mediaType, dto.PosterPath ?? um.PosterPath, list.Id, list.Name);

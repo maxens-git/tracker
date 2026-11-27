@@ -28,7 +28,7 @@
 
         <button pButton type="button" icon="pi pi-times" severity="secondary" text rounded size="small"
           [disabled]="removing().has(item.type + ':' + item.tmdbId)"
-          aria-label="Ne plus suivre" (click)="remove(item, $event)"></button>
+          aria-label="Retirer de la watchlist" title="Retirer de la watchlist" (click)="remove(item, $event)"></button>
       </a>
     }
   </div>
@@ -56,7 +56,7 @@
   </div>
 
   @if (removeError()) {
-    <p-message severity="error" styleClass="state-message" text="Impossible d'arrêter le suivi. Réessayez." />
+    <p-message severity="error" styleClass="state-message" text="Impossible de retirer le média de la watchlist. Réessayez." />
   }
 
   @if (loading()) {
@@ -65,7 +65,7 @@
     <p-message severity="error" styleClass="state-message" text="Impossible de charger le calendrier." />
   } @else if (tracked().length === 0) {
     <p-message severity="secondary" styleClass="state-message"
-      text="Aucun média suivi. Ajoutez un film ou une série depuis sa fiche détail." />
+      text="Aucun média suivi. Les films et séries ajoutés à la watchlist avant leur sortie apparaissent ici." />
   } @else if (items().length === 0 && pendingItems().length === 0) {
     <p-message severity="secondary" styleClass="state-message"
       text="Aucune date à venir. Les médias suivis sont enregistrés ; aucune sortie future n'est disponible côté TMDB pour le moment." />

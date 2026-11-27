@@ -175,12 +175,6 @@ export interface TrackedMedia {
   addedAt: string;
 }
 
-export interface TrackedMediaState {
-  tmdbId: number;
-  mediaType: 'movie' | 'tv';
-  tracked: boolean;
-}
-
 export interface InProgressShow {
   showTmdbId: number;
   posterPath?: string | null;
@@ -193,13 +187,6 @@ export interface InProgressShow {
 export interface CalendarInfo {
   webcalUrl: string;
   httpsUrl: string;
-}
-
-export interface AddTrackedMediaPayload {
-  tmdbId: number;
-  mediaType: 'movie' | 'tv';
-  title: string;
-  posterPath?: string | null;
 }
 
 export interface SystemLog {
@@ -499,20 +486,9 @@ export class Api {
     return this.http.put<void>(`${API}/favorite-theaters/${id}/active`, { isActive });
   }
 
+  /** Médias de la watchlist pas encore sortis à leur ajout (suivi automatique côté serveur). */
   trackedMedia(): Observable<TrackedMedia[]> {
     return this.http.get<TrackedMedia[]>(`${API}/TrackedMedia`);
-  }
-
-  trackedMediaState(tmdbId: number, type: 'movie' | 'tv'): Observable<TrackedMediaState> {
-    return this.http.get<TrackedMediaState>(`${API}/TrackedMedia/state`, { params: { tmdbId, type } });
-  }
-
-  addTrackedMedia(payload: AddTrackedMediaPayload): Observable<TrackedMedia> {
-    return this.http.post<TrackedMedia>(`${API}/TrackedMedia`, payload);
-  }
-
-  removeTrackedMedia(tmdbId: number, type: 'movie' | 'tv'): Observable<unknown> {
-    return this.http.delete(`${API}/TrackedMedia/${tmdbId}`, { params: { type } });
   }
 
   calendarInfo(): Observable<CalendarInfo> {

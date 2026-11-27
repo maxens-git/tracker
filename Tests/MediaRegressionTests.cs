@@ -291,7 +291,7 @@ public class MediaRegressionTests
     {
         await using var db = new TestDatabase();
         var controller = new MediaController(db.Context, new UserMediaService(db.Context),
-            new ActivityService(db.Context), new WatchHistoryService(db.Context));
+            new ActivityService(db.Context), new WatchHistoryService(db.Context), ReleaseRegressionTests.Tracking(db.Context));
 
         await controller.MarkLiked(42, "movie", null, null, true);
         await controller.MarkLiked(42, "movie", null, null, true);
@@ -317,7 +317,7 @@ public class MediaRegressionTests
         context, new UserMediaService(context), new ActivityService(context), new WatchHistoryService(context));
 
     private static MediaListsController Lists(ApiDbContext context) => new(
-        context, new MediaListService(context), new UserMediaService(context), new ActivityService(context));
+        context, new MediaListService(context), new UserMediaService(context), new ActivityService(context), ReleaseRegressionTests.Tracking(context));
 
     private sealed class RejectMultipleEpisodes : SaveChangesInterceptor
     {

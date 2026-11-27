@@ -28,8 +28,6 @@ final class MediaDetailViewModel {
     private(set) var crew: [TMDBCrewMember] = []
     private(set) var trailers: [TMDBVideo] = []
     private(set) var isLoading = false
-    private(set) var releaseTracked = false
-    private(set) var releasePending = false
     /// Requêtes en cours pour les actions principales (spinner + anti double-tap).
     private(set) var seenPending = false
     private(set) var watchlistPending = false
@@ -148,7 +146,6 @@ final class MediaDetailViewModel {
             case .tv: show = try await tmdb.show(tmdbId, forceRefresh: forceRefresh)
             }
             state = try await api.states(tmdbIds: [tmdbId], type: type, forceRefresh: forceRefresh).first
-            releaseTracked = await api.isReleaseTracked(tmdbId: tmdbId, type: type, forceRefresh: forceRefresh)
             // Listes (système + perso), chargées une seule fois : sert à l'état actif
             // du bouton « À voir » (watchlist) et au sélecteur de listes personnalisées.
             if allLists.isEmpty {
@@ -327,6 +324,7 @@ final class MediaDetailViewModel {
                 try await api.removeFromWatchlist(tmdbId: tmdbId, type: type)
             }
             adding ? Haptics.success() : Haptics.impact(.light)
+            await syncReleaseNotifications(adding: adding)
         } catch {
             state = previous
             if !error.isCancellation { errorMessage = error.localizedDescription }
@@ -362,35 +360,17 @@ final class MediaDetailViewModel {
         listPendingId = nil
     }
 
-    func toggleReleaseTracking() async {
-        guard !releasePending else { return }
-        let adding = !releaseTracked
-        releasePending = true
-        releaseTracked = adding
-        do {
-            if adding {
-                _ = try await api.addTrackedMedia(tmdbId: tmdbId, type: type, title: title, posterPath: posterPath)
-                Haptics.success()
-            } else {
-                try await api.removeTrackedMedia(tmdbId: tmdbId, type: type)
-                Haptics.impact(.light)
-            }
-
-            if NotificationPreferences.delivery == .tracker {
-                if adding {
-                    // La reconstruction complète découvre immédiatement les
-                    // épisodes du média qui vient d'être suivi.
-                    Task { try? await NotificationSyncService.shared.sync(forceRefresh: true) }
-                } else {
-                    await LocalNotificationService.shared.cancel(tmdbId: tmdbId, type: type)
-                }
-            }
-        } catch {
-            releaseTracked.toggle()
-            if !error.isCancellation { errorMessage = error.localizedDescription }
-            Haptics.error()
+    /// Le suivi des sorties découle de la watchlist (côté serveur) : on répercute
+    /// l'ajout / le retrait sur les notifications locales.
+    private func syncReleaseNotifications(adding: Bool) async {
+        guard NotificationPreferences.delivery == .tracker else { return }
+        if adding {
+            // La reconstruction complète découvre immédiatement les sorties du média
+            // ajouté (s'il n'est pas encore sorti, le serveur le suit déjà).
+            Task { try? await NotificationSyncService.shared.sync(forceRefresh: true) }
+        } else {
+            await LocalNotificationService.shared.cancel(tmdbId: tmdbId, type: type)
         }
-        releasePending = false
     }
 
     /// Met à jour localement l'appartenance à une liste dans `state.listIds`.

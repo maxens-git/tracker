@@ -72,6 +72,7 @@ builder.Services.AddSingleton<ILoggerProvider, DatabaseLoggerProvider>();
 builder.Services.AddHostedService<SystemLogWriterService>();
 builder.Services.AddHttpClient<SeenMediaMetadataBackfillService>();
 builder.Services.AddScoped<IcsCalendarService>();
+builder.Services.AddScoped<ReleaseTrackingService>();
 builder.Services.AddScoped<FavoriteTheaterService>();
 builder.Services.AddMemoryCache();
 builder.Services.AddHttpClient<TmdbReleaseService>();
@@ -87,6 +88,7 @@ builder.Services.AddHttpClient<AllocineService>(client =>
     client.DefaultRequestHeaders.TryAddWithoutValidation("Accept-Language", "fr-FR,fr;q=0.9");
 });
 builder.Services.AddHostedService<ReleaseNotificationWorker>();
+builder.Services.AddHostedService<WatchlistReleaseDateWorker>();
 
 var app = builder.Build();
 

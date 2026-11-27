@@ -246,10 +246,6 @@ struct MediaDetailView: View {
                            active: viewModel.inWatchlist, tint: .accentColor, busy: viewModel.watchlistPending) {
                     await viewModel.toggleWatchlist()
                 }
-                iconToggle(title: "Suivre la sortie", systemImage: "bell",
-                           active: viewModel.releaseTracked, tint: .orange, busy: viewModel.releasePending) {
-                    await viewModel.toggleReleaseTracking()
-                }
                 if viewModel.imdbURL != nil {
                     Button {
                         showingImdb = true
