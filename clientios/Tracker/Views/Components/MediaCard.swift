@@ -25,13 +25,8 @@ struct MediaCard: View {
                 .overlay(alignment: .topTrailing) {
                     if seen { seenBadge }
                 }
-                // Ombre posée sur une forme opaque en arrière-plan (et non sur
-                // le contenu composité) : le relief sans rasterisation par frame.
-                .background {
-                    RoundedRectangle(cornerRadius: AppRadius.small, style: .continuous)
-                        .fill(Color.appSurface)
-                        .shadow(color: .black.opacity(0.16), radius: 8, x: 0, y: 4)
-                }
+                // Un filet suffit à détacher l'affiche du fond (pas d'ombre
+                // portée sur le contenu, cf. DESIGN.md).
                 .overlay {
                     RoundedRectangle(cornerRadius: AppRadius.small, style: .continuous)
                         .strokeBorder(Color.appStroke.opacity(0.3), lineWidth: 0.5)

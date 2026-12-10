@@ -56,7 +56,7 @@ struct TMDBSearchResult: Decodable, Identifiable, Hashable {
 
     /// Clé d'unicité : deux pages TMDB peuvent renvoyer la même fiche, et un film
     /// et une série peuvent partager le même id.
-    var uniqueKey: String { "\(mediaType.rawValue)-\(id)" }
+    var uniqueKey: String { MediaType.compositeKey(type: mediaType, tmdbId: id) }
 
     /// Date affichable (année).
     var year: String? {
@@ -88,7 +88,7 @@ struct TMDBPagedResponse: Decodable {
 }
 
 /// Détail d'un film.
-struct TMDBMovie: Decodable, Identifiable {
+struct TMDBMovie: Decodable, Identifiable, Equatable {
     let id: Int
     let title: String
     let overview: String?
@@ -113,7 +113,7 @@ struct TMDBMovie: Decodable, Identifiable {
 }
 
 /// Détail d'une série.
-struct TMDBShow: Decodable, Identifiable {
+struct TMDBShow: Decodable, Identifiable, Equatable {
     let id: Int
     let name: String
     let overview: String?
@@ -279,7 +279,7 @@ enum CrewJob {
 // ── Personne (détail + filmographie) ────────────────────────────────────────
 
 /// Détail d'une personne (GET /person/{id}).
-struct TMDBPerson: Decodable, Identifiable {
+struct TMDBPerson: Decodable, Identifiable, Equatable {
     let id: Int
     let name: String
     let biography: String?

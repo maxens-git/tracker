@@ -64,15 +64,7 @@ struct APIService {
         }
 
         do {
-            let (data, response) = try await session.data(for: req, delegate: AuthRedirectBlocker.shared)
-            if AuthenticationManager.shared.requiresAuthentication(
-                originalURL: url,
-                response: response,
-                data: data
-            ) {
-                AuthenticationManager.shared.presentLogin()
-                throw NetworkError.authenticationRequired
-            }
+            let (data, response) = try await session.data(for: req)
             guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
                 let code = (response as? HTTPURLResponse)?.statusCode ?? -1
                 throw NetworkError.badStatus(code, message: Self.serverMessage(from: data))
@@ -122,8 +114,8 @@ struct APIService {
         let shows = (try? await showStates) ?? []
 
         var keys: Set<String> = []
-        for s in movies where s.seen { keys.insert("movie-\(s.tmdbId)") }
-        for s in shows where s.seen { keys.insert("tv-\(s.tmdbId)") }
+        for s in movies where s.seen { keys.insert(MediaType.compositeKey(type: .movie, tmdbId: s.tmdbId)) }
+        for s in shows where s.seen { keys.insert(MediaType.compositeKey(type: .tv, tmdbId: s.tmdbId)) }
         return keys
     }
 

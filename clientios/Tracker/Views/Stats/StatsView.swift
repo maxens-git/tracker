@@ -10,15 +10,16 @@ struct StatsView: View {
     @State private var viewModel = StatsViewModel()
     @Environment(\.zoomNamespace) private var zoomNamespace
 
-    // Couleurs des catégories (alignées avec la légende).
+    // Deux séries seulement : l'accent pour les films, un gris système
+    // (contraste ≥ 3:1) pour les épisodes — pas d'arc-en-ciel (DESIGN.md).
     private let movieColor = Color.accentColor
-    private let episodeColor = Color.green
+    private let episodeColor = Color(.systemGray)
 
     var body: some View {
         ScrollView {
             if let stats = viewModel.stats {
                 VStack(spacing: 24) {
-                    summaryGrid(stats)
+                    StatsSummary(stats: stats, runtime: viewModel.formatRuntime(stats.totalRuntimeMinutes))
 
                     if let rewatched = stats.mostRewatched, !rewatched.isEmpty {
                         mostRewatchedCard(rewatched)
@@ -63,21 +64,6 @@ struct StatsView: View {
         .refreshable { await viewModel.load() }
     }
 
-    private func summaryGrid(_ stats: Stats) -> some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 150, maximum: 240), spacing: 16)], spacing: 16) {
-            statCard("Films vus", value: "\(stats.moviesSeenCount)", systemImage: "film.fill", tint: .blue)
-            statCard("Séries vues", value: "\(stats.showsSeenCount)", systemImage: "tv.fill", tint: .purple)
-            statCard("Épisodes vus", value: "\(stats.episodesSeenCount)", systemImage: "play.rectangle.fill", tint: .green)
-            if let count = stats.moviesWatchCount {
-                statCard("Visionnages de films", value: "\(count)", systemImage: "film.stack.fill", tint: .indigo)
-            }
-            if let count = stats.episodesWatchCount {
-                statCard("Visionnages d'épisodes", value: "\(count)", systemImage: "rectangle.stack.fill", tint: .teal)
-            }
-            statCard("Temps total", value: viewModel.formatRuntime(stats.totalRuntimeMinutes), systemImage: "clock.fill", tint: .orange)
-        }
-    }
-
     /// Films / séries / épisodes revus au moins une fois, du plus revu au moins revu.
     private func mostRewatchedCard(_ items: [MostRewatched]) -> some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -103,9 +89,9 @@ struct StatsView: View {
                             }
                             Spacer(minLength: 8)
                             Text("×\(item.watchCount)")
-                                .font(.headline)
+                                .font(.subheadline.weight(.semibold))
                                 .monospacedDigit()
-                                .foregroundStyle(Color.appGreen)
+                                .foregroundStyle(.secondary)
                         }
                         .padding(.horizontal, 16)
                         .padding(.vertical, 8)
@@ -117,25 +103,55 @@ struct StatsView: View {
             }
         }
     }
+}
 
-    private func statCard(_ title: String, value: String, systemImage: String, tint: Color) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Image(systemName: systemImage)
-                .font(.body.weight(.semibold))
-                .foregroundStyle(tint)
-                .frame(width: 36, height: 36)
-                .background(tint.opacity(0.13), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-            Text(value)
-                .font(.title.weight(.semibold))
-                .monospacedDigit()
-            Text(title)
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
+// MARK: - Résumé
+
+/// Les chiffres clés en lignes groupées, à la Réglages : un libellé, une
+/// valeur alignée à droite. Pas de tuiles colorées ni de gros chiffres.
+private struct StatsSummary: View {
+    let stats: Stats
+    let runtime: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            SectionHeader("En chiffres")
+            CardGroup {
+                StatRow(title: "Films vus", value: stats.moviesSeenCount)
+                RowDivider()
+                StatRow(title: "Séries vues", value: stats.showsSeenCount)
+                RowDivider()
+                StatRow(title: "Épisodes vus", value: stats.episodesSeenCount)
+                if let count = stats.moviesWatchCount {
+                    RowDivider()
+                    StatRow(title: "Visionnages de films", value: count)
+                }
+                if let count = stats.episodesWatchCount {
+                    RowDivider()
+                    StatRow(title: "Visionnages d'épisodes", value: count)
+                }
+                RowDivider()
+                LabeledContent("Temps total", value: runtime)
+                    .monospacedDigit()
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 11)
+            }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .frame(minHeight: 128, alignment: .topLeading)
-        .padding()
-        .cardBackground()
+    }
+}
+
+private struct StatRow: View {
+    let title: String
+    let value: Int
+
+    var body: some View {
+        LabeledContent(title) {
+            Text(value, format: .number)
+                .monospacedDigit()
+                .contentTransition(.numericText(value: Double(value)))
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 11)
     }
 }
 
@@ -157,10 +173,6 @@ private struct GenrePreferenceCard: View {
     @State private var showAll = false
     @State private var mode: GenreMode = .titles
     @State private var showingModeInfo = false
-
-    // Palette système : mêmes teintes que les graphiques des apps d'Apple,
-    // et adaptation automatique au mode clair / sombre.
-    private let colors: [Color] = [.blue, .orange, .green, .purple, .teal, .pink, .indigo]
 
     /// Genres avec le % recalculé selon le mode choisi.
     private var scoredGenres: [StatsGenreBucket] {
@@ -217,8 +229,9 @@ private struct GenrePreferenceCard: View {
             .pickerStyle(.segmented)
 
             VStack(spacing: 20) {
-                ForEach(Array(visibleGenres.enumerated()), id: \.element.id) { index, genre in
-                    genreRow(genre, color: colors[index % colors.count])
+                // Une seule couleur : c'est la longueur qui compare les genres.
+                ForEach(visibleGenres) { genre in
+                    genreRow(genre, color: .accentColor)
                 }
             }
 
@@ -277,17 +290,16 @@ private struct GenrePreferenceCard: View {
         } label: {
             HStack(spacing: 6) {
                 Text(selectedList?.displayName ?? "Liste")
-                    .font(.subheadline.weight(.medium))
                     .lineLimit(1)
-                Image(systemName: "chevron.down")
-                    .font(.caption2)
+                Image(systemName: "chevron.up.chevron.down")
+                    .font(.caption2.weight(.bold))
             }
-            .font(.subheadline)
-            .padding(.horizontal, 14)
-            .padding(.vertical, 8)
-            .background(Color(.tertiarySystemFill), in: .capsule)
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(.primary)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.bordered)
+        .buttonBorderShape(.capsule)
+        .tint(.secondary)
     }
 
     /// Libellé localisé d'un élément du menu.
@@ -417,7 +429,6 @@ private struct ActivityChart: View {
                 }
                 .padding(8)
                 .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                .shadow(radius: 4)
                 .fixedSize()
                 .position(x: origin.x + xPosition, y: 8)
                 .frame(maxWidth: .infinity, alignment: .leading)

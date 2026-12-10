@@ -6,13 +6,12 @@ import subprocess
 import tempfile
 
 directory = Path(__file__).resolve().parent
-view = (directory.parents[1] / "Tracker/Views/Settings/SettingsView.swift").read_text()
-state = view[view.index("private struct SettingsLoadState {"):view.index("private extension String {")]
+state = (directory.parents[1] / "Tracker/Models/SettingsLoadState.swift").read_text()
 
 with tempfile.TemporaryDirectory(prefix="tracker-settings-regressions-", dir="/tmp") as temporary:
     temporary = Path(temporary)
     source = temporary / "SettingsRegressions.swift"
-    source.write_text("import Foundation\n" + state + (directory / "Probe.swift").read_text())
+    source.write_text(state + "\n" + (directory / "Probe.swift").read_text())
     binary = temporary / "settings-regressions"
     subprocess.run([
         "xcrun", "swiftc", "-swift-version", "6", "-parse-as-library",

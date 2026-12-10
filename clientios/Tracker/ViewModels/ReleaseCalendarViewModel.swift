@@ -68,7 +68,6 @@ final class ReleaseCalendarViewModel {
             items.removeAll { $0.tmdbId == item.tmdbId && $0.type == item.type }
             pendingItems.removeAll { $0.tmdbId == item.tmdbId && $0.type == item.type }
             trackedCount = max(0, trackedCount - 1)
-            Haptics.impact(.light)
         } catch {
             if !error.isCancellation { errorMessage = error.localizedDescription }
             Haptics.error()

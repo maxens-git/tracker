@@ -11,6 +11,10 @@ public class SystemLogWriterService(
     private const int BatchSize = 50;
     private static readonly TimeSpan FlushInterval = TimeSpan.FromSeconds(2);
     private static readonly TimeSpan Retention = TimeSpan.FromDays(30);
+    private static readonly TimeSpan CleanupInterval = TimeSpan.FromMinutes(10);
+    // Plafond de lignes : la rétention par date seule ne suffit pas en cas de rafale de logs.
+    private const int MaxRows = 100_000;
+    private const int DeleteChunkSize = 10_000;
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -46,7 +50,7 @@ public class SystemLogWriterService(
                 if (DateTime.UtcNow >= nextCleanup)
                 {
                     await Cleanup(stoppingToken);
-                    nextCleanup = DateTime.UtcNow.AddHours(6);
+                    nextCleanup = DateTime.UtcNow.Add(CleanupInterval);
                 }
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
@@ -107,6 +111,26 @@ public class SystemLogWriterService(
         await context.SystemLogEntries
             .Where(log => log.CreatedAt < cutoff)
             .ExecuteDeleteAsync(cancellationToken);
+
+        // Id auto-incrémenté : garder les MaxRows plus récents, supprimer le reste par
+        // tranches pour ne pas verrouiller la table trop longtemps.
+        int? threshold = await context.SystemLogEntries
+            .OrderByDescending(log => log.Id)
+            .Skip(MaxRows)
+            .Select(log => (int?)log.Id)
+            .FirstOrDefaultAsync(cancellationToken);
+        if (threshold is null)
+            return;
+
+        int? minId = await context.SystemLogEntries
+            .MinAsync(log => (int?)log.Id, cancellationToken);
+        for (int from = minId ?? threshold.Value; from <= threshold.Value; from += DeleteChunkSize)
+        {
+            int to = Math.Min(from + DeleteChunkSize - 1, threshold.Value);
+            await context.SystemLogEntries
+                .Where(log => log.Id >= from && log.Id <= to)
+                .ExecuteDeleteAsync(cancellationToken);
+        }
     }
 
     private static SystemLogEntry ToEntry(SystemLogWrite log) =>

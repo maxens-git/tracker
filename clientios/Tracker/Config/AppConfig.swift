@@ -20,6 +20,10 @@ enum AppConfig {
     static let defaultTmdbLanguage = "fr-FR"
     static let tmdbImageBaseURL = "https://image.tmdb.org/t/p"
 
+    // ── MDBList (notes IMDb, Rotten Tomatoes, Metacritic…) ────────────────
+    static let mdblistApiKey = "22deircou0a4dfjmxwgnnwtou"
+    static let mdblistBaseURL = "https://api.mdblist.com"
+
     private enum TmdbKeys {
         static let apiKey = "tmdbApiKey"
         static let baseURL = "tmdbBaseUrl"
@@ -61,23 +65,6 @@ enum AppConfig {
     // Sur un appareil physique, remplacer par l'IP locale de la machine.
     static let apiProdURL = "https://tracker.maxens.org/api"
     static let apiDevURL = "http://localhost:5050/api"
-
-    static var productionHost: String? { URL(string: apiProdURL)?.host }
-
-    /// Une ressource JSON protégée : sans session, Authelia la redirige vers son
-    /// portail ; après connexion, son retour sur ce domaine signale le succès.
-    static var authenticationProbeURL: URL? {
-        URL(string: apiProdURL + "/Settings")
-    }
-
-    /// Ne copie que les cookies du site de production : ceux de Tracker, ceux
-    /// du domaine parent partagé et ceux du sous-domaine Authelia.
-    static func acceptsAuthenticationCookie(_ cookie: HTTPCookie) -> Bool {
-        guard let host = productionHost else { return false }
-        let domain = cookie.domain.trimmingCharacters(in: CharacterSet(charactersIn: "."))
-        let siteDomain = host.split(separator: ".").suffix(2).joined(separator: ".")
-        return domain == siteDomain || domain.hasSuffix("." + siteDomain)
-    }
 
     /// Vrai si l'utilisateur a basculé sur le serveur de développement (localhost).
     static var useDevServer: Bool {

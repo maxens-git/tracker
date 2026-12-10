@@ -65,7 +65,7 @@ struct ListDetailView: View {
                         Text(error)
                     } actions: {
                         Button("Réessayer") { Task { await viewModel.retry() } }
-                            .buttonStyle(.glassProminent)
+                            .buttonStyle(.borderedProminent)
                     }
                 } else if viewModel.items.isEmpty {
                     ContentUnavailableView("Liste vide", systemImage: "rectangle.stack",

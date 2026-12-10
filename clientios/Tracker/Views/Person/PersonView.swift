@@ -47,19 +47,19 @@ struct PersonView: View {
 
     private var header: some View {
         HStack(alignment: .top, spacing: 16) {
-            AsyncImage(url: TMDBService.profileURL(viewModel.profilePath, size: "w342")) { image in
-                image.resizable().scaledToFill()
-            } placeholder: {
-                Rectangle()
-                    .fill(Color.appPlaceholder)
-                    .overlay(Image(systemName: "person.fill").font(.largeTitle).foregroundStyle(.secondary))
-            }
-            .frame(width: 120, height: 160)
-            .clipShape(RoundedRectangle(cornerRadius: AppRadius.medium, style: .continuous))
-            .background {
+            Color.appPlaceholder
+                .overlay {
+                    RemoteImage(url: TMDBService.profileURL(viewModel.profilePath, size: "w342")) {
+                        Image(systemName: "person.fill")
+                            .font(.largeTitle)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .frame(width: 120, height: 160)
+            .clipShape(.rect(cornerRadius: AppRadius.medium, style: .continuous))
+            .overlay {
                 RoundedRectangle(cornerRadius: AppRadius.medium, style: .continuous)
-                    .fill(Color.appSurface)
-                    .shadow(color: .black.opacity(0.18), radius: 10, x: 0, y: 5)
+                    .strokeBorder(Color.appStroke.opacity(0.4), lineWidth: 0.5)
             }
 
             VStack(alignment: .leading, spacing: 6) {

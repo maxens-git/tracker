@@ -129,6 +129,6 @@ final class HomeViewModel {
     }
 
     func isSeen(_ result: TMDBSearchResult) -> Bool {
-        seenKeys.contains("\(result.mediaType.rawValue)-\(result.id)")
+        seenKeys.contains(result.uniqueKey)
     }
 }

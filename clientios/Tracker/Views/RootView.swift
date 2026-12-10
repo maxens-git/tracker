@@ -15,7 +15,6 @@ struct RootView: View {
     /// Onglet affiché. Nécessaire pour distinguer l'onglet Recherche : c'est la barre
     /// d'onglets qui porte son champ de saisie, elle ne doit donc pas s'y replier.
     @State private var selection: AppTab = .home
-    @State private var authentication = AuthenticationManager.shared
     /// Vrai dès qu'une clé TMDB est connue (mémorisée d'un lancement précédent ou
     /// reçue de /Settings). Tant qu'elle manque, les écrans ne sont pas montés :
     /// sinon ils interrogent TMDB sans clé et affichent un 401 trompeur.
@@ -35,11 +34,7 @@ struct RootView: View {
                 bootstrapView
             }
         }
-        // Relancé après chaque connexion : la clé TMDB arrive avec la session.
-        .task(id: authentication.sessionGeneration) { await loadRemoteSettings() }
-        .sheet(isPresented: $authentication.isLoginPresented) {
-            AuthenticationView()
-        }
+        .task { await loadRemoteSettings() }
     }
 
     private var tabs: some View {
@@ -67,9 +62,6 @@ struct RootView: View {
                 TabStack { SearchView() }
             }
         }
-        // Une nouvelle identité reconstruit les écrans et relance leurs `.task`,
-        // y compris les requêtes qui avaient découvert l'expiration de session.
-        .id(authentication.sessionGeneration)
         // La barre se replie au défilement pour laisser respirer les affiches — sauf sur
         // l'onglet Recherche, où elle contient le champ de saisie : un historique plus haut
         // que l'écran le faisait disparaître, et il fallait re-glisser vers le bas.
@@ -77,22 +69,17 @@ struct RootView: View {
     }
 
     /// Premier lancement (aucune clé TMDB mémorisée) : attente des réglages, ou
-    /// invitation à se connecter / réessayer si leur chargement a échoué.
+    /// invitation à réessayer si leur chargement a échoué.
     @ViewBuilder
     private var bootstrapView: some View {
         if let bootstrapError {
             ContentUnavailableView {
-                Label("Serveur inaccessible", systemImage: "lock.icloud")
+                Label("Serveur inaccessible", systemImage: "icloud.slash")
             } description: {
                 Text(bootstrapError.localizedDescription)
             } actions: {
-                if case .authenticationRequired = bootstrapError {
-                    Button("Se connecter") { authentication.presentLogin() }
-                        .buttonStyle(.glassProminent)
-                } else {
-                    Button("Réessayer") { Task { await loadRemoteSettings() } }
-                        .buttonStyle(.glassProminent)
-                }
+                Button("Réessayer") { Task { await loadRemoteSettings() } }
+                    .buttonStyle(.borderedProminent)
             }
         } else {
             ProgressView()

@@ -9,7 +9,7 @@
 import Foundation
 
 /// État utilisateur d'un média (renvoyé par GET /Media/states).
-struct UserState: Decodable, Identifiable {
+struct UserState: Decodable, Identifiable, Equatable {
     let tmdbId: Int
     let seen: Bool
     /// Nombre de visionnages enregistrés (revisionnages inclus).
@@ -139,7 +139,7 @@ struct EpisodeSeen: Decodable, Hashable {
 }
 
 /// Série « en cours » : au moins un épisode vu, série non terminée (section « Reprendre »).
-struct InProgressShow: Decodable, Identifiable {
+struct InProgressShow: Decodable, Identifiable, Equatable {
     let showTmdbId: Int
     let posterPath: String?
     let seenEpisodeCount: Int
@@ -183,7 +183,7 @@ struct TrackedMedia: Codable, Identifiable, Hashable {
 }
 
 /// URL d'abonnement au calendrier des sorties (flux .ics) fournie par le backend.
-struct CalendarInfo: Decodable {
+struct CalendarInfo: Decodable, Equatable {
     let webcalUrl: String
     let httpsUrl: String
 }
@@ -204,7 +204,7 @@ enum ActivityType: String, Decodable {
 }
 
 /// Entrée du journal d'activité (le titre est résolu via TMDB côté client).
-struct Activity: Decodable, Identifiable {
+struct Activity: Decodable, Identifiable, Equatable {
     let id: Int
     let type: ActivityType
     let tmdbId: Int
@@ -221,7 +221,7 @@ struct Activity: Decodable, Identifiable {
 
 // ── Statistiques ──────────────────────────────────────────────────────────
 
-struct Stats: Decodable {
+struct Stats: Decodable, Equatable {
     let moviesSeenCount: Int
     let showsSeenCount: Int
     let episodesSeenCount: Int

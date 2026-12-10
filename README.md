@@ -8,11 +8,10 @@ Appli perso pour suivre les films et séries que je regarde (vu, envie de voir, 
 - **Client web** (`clientweb/`) : Angular + PrimeNG.
 - **Client iOS** (`clientios/`) : app SwiftUI. Elle appelle TMDB directement pour les métadonnées (affiches, titres...) et l'API pour l'état perso (vu / aimé / listes).
 - **Base de données** : MySQL, tourne à part (pas dans le docker-compose).
-- **Auth** : Authelia devant l'API en prod (reverse proxy).
 
 ## Intégrations externes
 
-- TMDB / OMDb : métadonnées films/séries
+- TMDB : métadonnées films/séries
 - JustWatch : dispo streaming
 - Allociné : séances ciné
 - Prowlarr / AllDebrid : recherche/téléchargement

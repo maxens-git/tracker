@@ -12,7 +12,6 @@ import SwiftUI
 struct HomeView: View {
     @State private var viewModel = HomeViewModel()
     @AppStorage(AppStorageKeys.hideSeenItems) private var hideSeenItems = false
-    @Environment(\.zoomNamespace) private var zoomNamespace
 
     var body: some View {
         ScrollView {
@@ -20,15 +19,30 @@ struct HomeView: View {
                 HomeLoadingView()
                     .contentColumn()
             } else {
+                let trending = visible(viewModel.trending)
+                let popularMovies = visible(viewModel.popularMovies)
+                let popularShows = visible(viewModel.popularShows)
+
                 VStack(alignment: .leading, spacing: 28) {
-                    if let featured = visible(viewModel.trending).first {
+                    if let featured = trending.first {
                         HeroView(item: featured)
                             .padding(.horizontal)
                     }
-                    continueSection(viewModel.continueWatching)
-                    section("Tendances", items: visible(viewModel.trending))
-                    section("Films populaires", items: visible(viewModel.popularMovies))
-                    section("Séries populaires", items: visible(viewModel.popularShows))
+                    if !viewModel.continueWatching.isEmpty {
+                        ContinueShelf(items: viewModel.continueWatching)
+                    }
+                    if !trending.isEmpty {
+                        MediaShelf(title: "Tendances", items: trending,
+                                   seenKeys: viewModel.seenKeys, source: "Tendances")
+                    }
+                    if !popularMovies.isEmpty {
+                        MediaShelf(title: "Films populaires", items: popularMovies,
+                                   seenKeys: viewModel.seenKeys, source: "Films populaires")
+                    }
+                    if !popularShows.isEmpty {
+                        MediaShelf(title: "Séries populaires", items: popularShows,
+                                   seenKeys: viewModel.seenKeys, source: "Séries populaires")
+                    }
                 }
                 .padding(.top, 8)
                 .padding(.bottom, 24)
@@ -55,7 +69,14 @@ struct HomeView: View {
         }
         .overlay {
             if let error = viewModel.errorMessage, viewModel.trending.isEmpty {
-                ContentUnavailableView("Erreur", systemImage: "wifi.slash", description: Text(error))
+                ContentUnavailableView {
+                    Label("Accueil indisponible", systemImage: "wifi.slash")
+                } description: {
+                    Text(error)
+                } actions: {
+                    Button("Réessayer") { Task { await viewModel.reload() } }
+                        .buttonStyle(.borderedProminent)
+                }
             }
         }
     }
@@ -65,75 +86,32 @@ struct HomeView: View {
         guard hideSeenItems else { return items }
         return items.filter { !viewModel.isSeen($0) }
     }
+}
 
-    /// Rangée « En cours » : séries commencées, en cartes paysage.
-    @ViewBuilder
-    private func continueSection(_ items: [ContinueWatchingItem]) -> some View {
-        if !items.isEmpty {
-            VStack(alignment: .leading, spacing: 12) {
-                SectionHeader("Reprendre")
-                    .padding(.horizontal)
+/// Rangée « Reprendre » : séries commencées, en cartes paysage.
+private struct ContinueShelf: View {
+    let items: [ContinueWatchingItem]
+    @Environment(\.zoomNamespace) private var zoomNamespace
 
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 14) {
-                        ForEach(items) { item in
-                            let route = MediaRoute(tmdbId: item.id, type: .tv, source: "continue")
-                            NavigationLink(value: route) {
-                                ContinueCard(item: item)
-                                    .frame(width: 252)
-                                    .zoomSource(route, in: zoomNamespace)
-                            }
-                            .buttonStyle(.pressableCard)
-                            .edgeFade()
-                        }
-                    }
-                    .padding(.horizontal)
-                    .scrollTargetLayout()
+    var body: some View {
+        Shelf("Reprendre") {
+            ForEach(items) { item in
+                let route = MediaRoute(tmdbId: item.id, type: .tv, source: "continue")
+                NavigationLink(value: route) {
+                    ContinueCard(item: item)
+                        .frame(width: 252)
+                        .zoomSource(route, in: zoomNamespace)
                 }
-                .scrollTargetBehavior(.viewAligned)
-            }
-        }
-    }
-
-    @ViewBuilder
-    private func section(_ title: String, items: [TMDBSearchResult]) -> some View {
-        if !items.isEmpty {
-            VStack(alignment: .leading, spacing: 12) {
-                SectionHeader(title)
-                    .padding(.horizontal)
-
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(alignment: .top, spacing: 14) {
-                        ForEach(items) { item in
-                            let route = MediaRoute(tmdbId: item.id, type: item.mediaType, source: title)
-                            NavigationLink(value: route) {
-                                MediaCard(posterPath: item.posterPath,
-                                          title: item.displayTitle,
-                                          subtitle: item.year,
-                                          seen: viewModel.isSeen(item))
-                                    .frame(width: 132)
-                                    .zoomSource(route, in: zoomNamespace)
-                            }
-                            .buttonStyle(.pressableCard)
-                            .edgeFade()
-                        }
-                    }
-                    .padding(.horizontal)
-                    .scrollTargetLayout()
-                }
-                .scrollTargetBehavior(.viewAligned)
+                .buttonStyle(.pressableCard)
             }
         }
     }
 }
 
-/// État de chargement qui conserve la structure finale de l'accueil. Il évite
-/// le grand écran vide autour d'un spinner et réduit le saut de mise en page à
-/// l'arrivée des images.
+/// État de chargement qui conserve la structure finale de l'accueil (contenu
+/// fantôme statique, sans pulsation en boucle). Il évite le grand écran vide
+/// autour d'un spinner et réduit le saut de mise en page à l'arrivée des images.
 private struct HomeLoadingView: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var pulsing = false
-
     var body: some View {
         VStack(alignment: .leading, spacing: 30) {
             RoundedRectangle(cornerRadius: AppRadius.large, style: .continuous)
@@ -170,10 +148,6 @@ private struct HomeLoadingView: View {
         }
         .padding(.top, 8)
         .padding(.bottom, 24)
-        .opacity(pulsing ? 0.58 : 1)
-        .animation(reduceMotion ? nil : .easeInOut(duration: 0.9).repeatForever(autoreverses: true),
-                   value: pulsing)
-        .onAppear { pulsing = true }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Chargement des recommandations")
     }

@@ -6,6 +6,7 @@ import { MessageService } from 'primeng/api';
 import { BehaviorSubject, of, Subject, throwError } from 'rxjs';
 import { Api } from '../../../shared/services/api';
 import { TmdbService } from '../../../shared/services/tmdb.service';
+import { MdblistService } from '../../../shared/services/mdblist.service';
 import { TmdbShow, TmdbSeason } from '../../../shared/interfaces/media';
 import { MediaDetail } from './media-detail';
 
@@ -47,6 +48,7 @@ describe('MediaDetail API consistency', () => {
       { provide: ActivatedRoute, useValue: { paramMap: routeParams, snapshot: { data: { type: 'tv' } } } },
       { provide: Location, useValue: { back: vi.fn() } },
       { provide: MessageService, useValue: { add: vi.fn() } },
+      { provide: MdblistService, useValue: { ratings: vi.fn(() => of([])) } },
       { provide: TmdbService, useValue: {
         show: vi.fn((id: number) => of({ ...show, id })), season: vi.fn(() => of(season)),
         showCredits: vi.fn(() => of(null)), showVideos: vi.fn(() => of(null)),

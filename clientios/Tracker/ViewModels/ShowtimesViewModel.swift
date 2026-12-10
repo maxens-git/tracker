@@ -258,9 +258,6 @@ final class ShowtimesViewModel {
 
     /// Date sélectionnée au format YYYY-MM-DD (fuseau local).
     private func isoDate(_ date: Date) -> String {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "en_US_POSIX")
-        f.dateFormat = "yyyy-MM-dd"
-        return f.string(from: date)
+        date.formatted(Date.ISO8601FormatStyle(timeZone: .current).year().month().day())
     }
 }

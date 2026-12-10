@@ -85,6 +85,28 @@
               <strong class="rating"><i class="pi pi-star-fill"></i>{{ voteAvg!.toFixed(1) }}</strong>
             </div>
           }
+          @for (r of ratings(); track r.source) {
+            <div class="fact">
+              <span class="fact-label">
+                @if (r.icon) {
+                  <span class="rating-icon" aria-hidden="true" [style.--icon]="'url(' + r.icon + ')'"></span>
+                }
+                {{ r.label }}
+              </span>
+              @if (r.url) {
+                <a class="rating-link" [href]="r.url" target="_blank" rel="noopener"
+                  [title]="r.votes ? formatNumber(r.votes) + ' votes' : r.label">
+                  <strong>{{ r.display }}</strong>
+                </a>
+              } @else {
+                <strong
+                  [title]="r.votes ? formatNumber(r.votes) + ' votes' : r.label">{{ r.display }}</strong>
+              }
+              @if (r.votesDisplay) {
+                <span class="rating-votes">{{ r.votesDisplay }}</span>
+              }
+            </div>
+          }
           @if (isMovie && m && formatMoney(m.budget); as b) {
             <div class="fact">
               <span class="fact-label">Budget</span>

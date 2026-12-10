@@ -2,8 +2,9 @@
 //  MoreView.swift
 //  Tracker
 //
-//  Onglet « Plus » : liste groupée de destinations secondaires, sur le modèle
-//  des Réglages d'iOS (icône colorée, libellé, chevron automatique).
+//  Onglet « Plus » : liste groupée de destinations secondaires — libellés
+//  système, symboles monochromes, chevron automatique (cf. DESIGN.md : pas
+//  d'icônes en pastilles colorées).
 //
 
 import SwiftUI
@@ -26,13 +27,17 @@ struct MoreView: View {
                         .resizable()
                         .scaledToFit()
                         .frame(width: 58, height: 58)
-                        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                        .shadow(color: .black.opacity(0.12), radius: 8, y: 4)
+                        .clipShape(.rect(cornerRadius: 13, style: .continuous))
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 13, style: .continuous)
+                                .strokeBorder(Color.appStroke.opacity(0.4), lineWidth: 0.5)
+                        }
+                        .accessibilityHidden(true)
 
                     VStack(alignment: .leading, spacing: 3) {
                         Text("Tracker")
-                            .font(.title3.weight(.bold))
-                        Text("Votre cinéma, vos séries, votre rythme.")
+                            .font(.title3.weight(.semibold))
+                        Text("Films et séries suivis")
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                     }
@@ -42,28 +47,28 @@ struct MoreView: View {
             }
 
             Section {
-                row(icon: "ticket.fill", tint: .orange, title: "Séances",
+                row(icon: "ticket", title: "Séances",
                     subtitle: "Cinémas & horaires") { ShowtimesView() }
 
                 if torrentsEnabled {
-                    row(icon: "arrow.down.circle.fill", tint: .teal, title: "Torrents",
+                    row(icon: "arrow.down.circle", title: "Torrents",
                         subtitle: "Recherche & débridage") { TorrentsView() }
                 }
 
-                row(icon: "clock.arrow.circlepath", tint: .indigo, title: "Activité",
+                row(icon: "clock.arrow.circlepath", title: "Activité",
                     subtitle: "Vos dernières actions") { ActivityView() }
 
                 NavigationLink(value: Route.stats) {
-                    rowLabel(icon: "chart.bar.fill", tint: .green, title: "Statistiques",
+                    rowLabel(icon: "chart.bar", title: "Statistiques",
                              subtitle: "Votre suivi en chiffres")
                 }
             }
 
             Section {
-                row(icon: "gearshape.fill", tint: .gray, title: "Réglages",
+                row(icon: "gearshape", title: "Réglages",
                     subtitle: "Serveur, accueil, notifications") { SettingsView() }
 
-                row(icon: "doc.text.magnifyingglass", tint: .gray, title: "Logs",
+                row(icon: "doc.text.magnifyingglass", title: "Logs",
                     subtitle: "Journal système") { LogsView() }
             }
         }
@@ -82,7 +87,6 @@ struct MoreView: View {
 
     private func row<Destination: View>(
         icon: String,
-        tint: Color,
         title: String,
         subtitle: String,
         @ViewBuilder destination: () -> Destination
@@ -90,11 +94,11 @@ struct MoreView: View {
         NavigationLink {
             destination()
         } label: {
-            rowLabel(icon: icon, tint: tint, title: title, subtitle: subtitle)
+            rowLabel(icon: icon, title: title, subtitle: subtitle)
         }
     }
 
-    private func rowLabel(icon: String, tint: Color, title: String, subtitle: String) -> some View {
+    private func rowLabel(icon: String, title: String, subtitle: String) -> some View {
         Label {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
@@ -103,12 +107,8 @@ struct MoreView: View {
                     .foregroundStyle(.secondary)
             }
         } icon: {
-            // Icône en pastille colorée, comme dans les Réglages d'iOS.
             Image(systemName: icon)
-                .font(.footnote)
-                .foregroundStyle(.white)
-                .frame(width: 29, height: 29)
-                .background(tint, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                .foregroundStyle(.secondary)
         }
     }
 }

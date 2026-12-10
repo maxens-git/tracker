@@ -158,7 +158,6 @@ struct WatchHistorySheet: View {
                                                      episode: episode, watchId: event.id)
                 }
                 events.removeAll { $0.id == event.id }
-                Haptics.impact(.light)
             } catch {
                 if !error.isCancellation { errorMessage = error.localizedDescription }
                 Haptics.error()

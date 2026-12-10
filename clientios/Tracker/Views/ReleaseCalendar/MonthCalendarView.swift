@@ -131,10 +131,8 @@ struct MonthCalendarView: View {
     }
 
     private var monthTitle: String {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "fr_FR")
-        formatter.dateFormat = "LLLL yyyy"
-        return formatter.string(from: month).capitalized
+        month.formatted(.dateTime.month(.wide).year().locale(Locale(identifier: "fr_FR")))
+            .capitalized
     }
 
     private func shiftMonth(_ value: Int) {

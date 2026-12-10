@@ -2,8 +2,8 @@
 //  ContinueCard.swift
 //  Tracker
 //
-//  Carte paysage de la section « En cours » : photogramme 16:9, bouton lecture
-//  en matériau translucide, barre de progression au bas de la vignette, puis
+//  Carte paysage de la section « En cours » : photogramme 16:9 (sans pastille
+//  lecture : l'app ne lit rien, le toucher ouvre la fiche), barre de progression au bas de la vignette, puis
 //  titre et prochain épisode dessous (comme la rangée « À suivre » de l'app TV).
 //
 
@@ -43,13 +43,11 @@ struct ContinueCard: View {
     private var thumbnail: some View {
         backdrop
             .aspectRatio(16.0 / 9.0, contentMode: .fit)
-            .overlay { playBadge }
             .overlay(alignment: .bottom) { progressBar }
-            .clipShape(RoundedRectangle(cornerRadius: AppRadius.medium, style: .continuous))
-            .background {
+            .clipShape(.rect(cornerRadius: AppRadius.medium, style: .continuous))
+            .overlay {
                 RoundedRectangle(cornerRadius: AppRadius.medium, style: .continuous)
-                    .fill(Color.appSurface)
-                    .shadow(color: .black.opacity(0.16), radius: 8, x: 0, y: 4)
+                    .strokeBorder(Color.appStroke.opacity(0.3), lineWidth: 0.5)
             }
     }
 
@@ -62,10 +60,6 @@ struct ContinueCard: View {
                 }
             }
             .clipped()
-    }
-
-    private var playBadge: some View {
-        GlassPlayBadge()
     }
 
     @ViewBuilder

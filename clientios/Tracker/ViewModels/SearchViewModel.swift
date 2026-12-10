@@ -90,7 +90,7 @@ final class SearchViewModel {
     private let pagesPerSearch = 3
 
     func isSeen(_ result: TMDBSearchResult) -> Bool {
-        seenKeys.contains("\(result.mediaType.rawValue)-\(result.id)")
+        seenKeys.contains(result.uniqueKey)
     }
 
     /// Charge la liste des genres une seule fois (silencieux en cas d'échec).

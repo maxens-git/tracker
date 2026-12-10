@@ -54,31 +54,30 @@ extension View {
 
 // MARK: - Carte pressable
 
-/// Retour au toucher des vignettes : la carte s'enfonce légèrement sous le
-/// doigt puis rebondit (le geste des cartes de l'App Store). À utiliser sur
-/// les `NavigationLink` de cartes à la place de `.plain`.
+/// Retour au toucher des vignettes : la carte s'enfonce à peine sous le doigt,
+/// sans rebond (cf. DESIGN.md, « pas de rebond »). Avec « Réduire les
+/// animations », seule l'opacité change. À utiliser sur les `NavigationLink`
+/// de cartes à la place de `.plain`.
 struct PressableCardStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
+        PressableCardBody(configuration: configuration)
+    }
+}
+
+private struct PressableCardBody: View {
+    let configuration: ButtonStyleConfiguration
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
         configuration.label
-            .scaleEffect(configuration.isPressed ? 0.96 : 1)
-            .animation(.spring(response: 0.28, dampingFraction: 0.72), value: configuration.isPressed)
+            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.97 : 1)
+            .opacity(configuration.isPressed && reduceMotion ? 0.7 : 1)
+            .animation(.snappy(duration: 0.2), value: configuration.isPressed)
     }
 }
 
 extension ButtonStyle where Self == PressableCardStyle {
     static var pressableCard: PressableCardStyle { PressableCardStyle() }
-}
-
-extension View {
-    /// Atténuation subtile des cartes qui entrent / sortent d'une rangée
-    /// horizontale : léger fondu + réduction, interpolés avec le défilement.
-    func edgeFade() -> some View {
-        scrollTransition(.interactive, axis: .horizontal) { content, phase in
-            content
-                .opacity(phase.isIdentity ? 1 : 0.65)
-                .scaleEffect(phase.isIdentity ? 1 : 0.94)
-        }
-    }
 }
 
 // MARK: - En-tête de section
@@ -110,6 +109,46 @@ struct SectionHeader: View {
                     .font(.subheadline.weight(.medium))
                     .disabled(trailingAction == nil)
             }
+        }
+    }
+}
+
+// MARK: - Rayon horizontal
+
+/// Section « titre + rangée horizontale » (Reprendre, Distribution, Similaires…),
+/// au comportement des étagères de l'App Store et de l'app TV :
+/// - les marges passent par `contentMargins` : la première vignette s'aligne sur
+///   le titre, mais le contenu défile jusqu'aux bords de l'écran ;
+/// - le défilement s'arrête sur une vignette (`.viewAligned`) au lieu d'une
+///   position arbitraire ;
+/// - `scrollClipDisabled` laisse déborder les ombres des cartes, qu'un
+///   `ScrollView` couperait net en haut et en bas.
+struct Shelf<Content: View>: View {
+    let title: String
+    var spacing: CGFloat = 14
+    @ViewBuilder let content: () -> Content
+
+    init(_ title: String, spacing: CGFloat = 14, @ViewBuilder content: @escaping () -> Content) {
+        self.title = title
+        self.spacing = spacing
+        self.content = content
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            SectionHeader(title)
+                .padding(.horizontal)
+
+            ScrollView(.horizontal) {
+                LazyHStack(alignment: .top, spacing: spacing) {
+                    content()
+                }
+                .scrollTargetLayout()
+            }
+            .scrollIndicators(.hidden)
+            .scrollTargetBehavior(.viewAligned)
+            .contentMargins(.horizontal, 16, for: .scrollContent)
+            .scrollClipDisabled()
         }
     }
 }
@@ -182,16 +221,18 @@ struct TagChip: View {
 
 // MARK: - Badge lecture
 
-/// Bouton lecture posé sur un photogramme : pastille de verre Liquid Glass,
-/// glyphe blanc — partagé entre « En cours » et les bandes-annonces.
-struct GlassPlayBadge: View {
+/// Pastille lecture posée sur la vignette d'une bande-annonce (qui se lance
+/// vraiment). Matériau standard et non Liquid Glass : le verre
+/// est réservé à la couche flottante, pas au contenu (cf. DESIGN.md).
+struct PlayBadge: View {
     var body: some View {
         Image(systemName: "play.fill")
             .font(.subheadline)
             .foregroundStyle(.white)
             .frame(width: 44, height: 44)
-            .glassEffect(.regular, in: .circle)
+            .background(.ultraThinMaterial, in: .circle)
             .environment(\.colorScheme, .dark)
+            .accessibilityHidden(true)
     }
 }
 

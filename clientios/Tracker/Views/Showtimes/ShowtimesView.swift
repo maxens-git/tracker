@@ -141,10 +141,9 @@ struct ShowtimesView: View {
     }
 
     private var dayLabel: String {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "fr_FR")
-        f.dateFormat = "EEEE d MMMM"
-        return f.string(from: viewModel.pickedDate).capitalized
+        viewModel.pickedDate
+            .formatted(.dateTime.weekday(.wide).day().month(.wide).locale(Locale(identifier: "fr_FR")))
+            .capitalized
     }
 
     // ── Contenu (films) ───────────────────────────────────────────────────
@@ -315,7 +314,7 @@ private struct TimeChip: View {
                 tag(version, color: .secondary, bg: Color(.quaternarySystemFill))
             }
             if show.isPreview {
-                tag("AP", color: .red, bg: Color.red.opacity(0.14))
+                tag("Avant-première", color: .accentColor, bg: Color(.quaternarySystemFill))
             }
         }
         .foregroundStyle(.primary)

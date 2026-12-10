@@ -8,6 +8,9 @@ import Foundation
 /// Type de média manipulé par l'app. La valeur brute correspond à ce
 /// qu'attend le backend et l'API TMDB ("movie" / "tv").
 enum MediaType: String, Codable, CaseIterable, Identifiable, Hashable {
+    /// Clé « type-id » : un film et une série peuvent partager le même id TMDB.
+    static func compositeKey(type: MediaType, tmdbId: Int) -> String { "\(type.rawValue)-\(tmdbId)" }
+
     case movie
     case tv
 

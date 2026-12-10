@@ -7,6 +7,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { forkJoin, of, switchMap, Observable, EMPTY, Subject, takeUntil } from 'rxjs';
 import { catchError, map } from 'rxjs/operators';
 import { TmdbService } from '../../../shared/services/tmdb.service';
+import { MdblistService, ExternalRating } from '../../../shared/services/mdblist.service';
 import { Api, MarkShowSeenPayload, MarkSeasonSeenPayload, withUserStates } from '../../../shared/services/api';
 import { Spinner } from '../../../shared/components/spinner/spinner';
 import { PosterCard } from '../../../shared/components/poster-card/poster-card';
@@ -74,6 +75,7 @@ export class MediaDetail implements OnInit {
   private destroyRef = inject(DestroyRef);
   private navigationChanged = new Subject<void>();
   private tmdb = inject(TmdbService);
+  private mdblist = inject(MdblistService);
   private api = inject(Api);
   private location = inject(Location);
   private messages = inject(MessageService);
@@ -92,6 +94,8 @@ export class MediaDetail implements OnInit {
   credits = signal<TmdbCredits | null>(null);
   videos = signal<TmdbVideos | null>(null);
   similar = signal<MediaItem[]>([]);
+  /** Notes externes (IMDb, RT, Metacritic…) chargées à part : elles ne bloquent jamais la page. */
+  ratings = signal<ExternalRating[]>([]);
   lists = signal<MediaListSummary[]>([]);
 
   userState = signal<UserState>({ tmdbId: 0, seen: false, watchCount: 0, liked: false, listIds: [] });
@@ -120,6 +124,7 @@ export class MediaDetail implements OnInit {
         const type = this.route.snapshot.data['type'] as MediaType;
         const tmdbId = Number(params.get('tmdbId'));
         this.resetForNavigation(type, tmdbId);
+        this.loadRatings(tmdbId, type);
         const request = type === 'movie' ? this.loadMovieData$(tmdbId) : this.loadShowData$(tmdbId);
         return request.pipe(catchError(() => {
           this.error.set('Impossible de charger les détails et votre état de visionnage.');
@@ -160,6 +165,7 @@ export class MediaDetail implements OnInit {
     this.credits.set(null);
     this.videos.set(null);
     this.similar.set([]);
+    this.ratings.set([]);
     this.selectedSeason.set(null);
     this.listDialogOpen.set(false);
     this.resetListForm();
@@ -191,6 +197,10 @@ export class MediaDetail implements OnInit {
       lists: this.lists$(),
       episodesSeen: this.api.showEpisodes(tmdbId),
     });
+  }
+
+  private loadRatings(tmdbId: number, type: MediaType) {
+    this.currentRequest(this.mdblist.ratings(tmdbId, type)).subscribe(r => this.ratings.set(r));
   }
 
   private userState$(tmdbId: number): Observable<UserState[]> {

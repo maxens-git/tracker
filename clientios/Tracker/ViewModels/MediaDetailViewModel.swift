@@ -14,6 +14,9 @@ final class MediaDetailViewModel {
     private(set) var movie: TMDBMovie?
     private(set) var show: TMDBShow?
     private(set) var state: UserState?
+    /// Vrai dès que l'état utilisateur (vu / aimé / listes) a été lu une fois :
+    /// avant, les boutons d'état ne savent pas ce qu'ils basculeraient.
+    private(set) var hasLoadedState = false
     /// Identifiant de la liste système « Watchlist » (chargé une fois), nécessaire
     /// pour dériver l'appartenance depuis `state.listIds` et basculer add/remove.
     private(set) var watchlistId: Int?
@@ -27,6 +30,9 @@ final class MediaDetailViewModel {
     private(set) var cast: [TMDBCastMember] = []
     private(set) var crew: [TMDBCrewMember] = []
     private(set) var trailers: [TMDBVideo] = []
+    /// Notes IMDb, Rotten Tomatoes, Metacritic… (MDBList).
+    private(set) var externalRatings: [ExternalRating] = []
+    private(set) var isLoadingRatings = false
     private(set) var isLoading = false
     /// Requêtes en cours pour les actions principales (spinner + anti double-tap).
     private(set) var seenPending = false
@@ -122,7 +128,7 @@ final class MediaDetailViewModel {
     }
 
     func isSimilarSeen(_ result: TMDBSearchResult) -> Bool {
-        similarSeenKeys.contains("\(result.mediaType.rawValue)-\(result.id)")
+        similarSeenKeys.contains(result.uniqueKey)
     }
 
     func load(forceRefresh: Bool = false) async {
@@ -132,8 +138,23 @@ final class MediaDetailViewModel {
         // cache global, sinon les images devraient se re-télécharger → toute la page
         // clignote (contenu effacé puis réaffiché). Le contenu déjà affiché est juste
         // remplacé en place par les nouvelles données.
+        // Les notes ne dépendent que de l'ID TMDB : elles partent en parallèle
+        // du reste pour s'afficher au plus tôt.
+        async let ratingsLoaded: Void = loadRatings(forceRefresh: forceRefresh)
         await loadDetail(forceRefresh: forceRefresh)
         await loadExtras(forceRefresh: forceRefresh)
+        await ratingsLoaded
+    }
+
+    /// Notes externes (MDBList). Un échec au rafraîchissement ne doit pas
+    /// effacer les notes déjà affichées.
+    private func loadRatings(forceRefresh: Bool) async {
+        isLoadingRatings = true
+        let fetched = await MDBListService.shared.ratings(tmdbId: tmdbId, type: type, forceRefresh: forceRefresh)
+        if !fetched.isEmpty || externalRatings.isEmpty {
+            externalRatings = fetched
+        }
+        isLoadingRatings = false
     }
 
     /// Contenu principal : fiche TMDB, état utilisateur et épisodes vus.
@@ -146,6 +167,7 @@ final class MediaDetailViewModel {
             case .tv: show = try await tmdb.show(tmdbId, forceRefresh: forceRefresh)
             }
             state = try await api.states(tmdbIds: [tmdbId], type: type, forceRefresh: forceRefresh).first
+            hasLoadedState = true
             // Listes (système + perso), chargées une seule fois : sert à l'état actif
             // du bouton « À voir » (watchlist) et au sélecteur de listes personnalisées.
             if allLists.isEmpty {
@@ -245,7 +267,7 @@ final class MediaDetailViewModel {
             try await api.markSeen(tmdbId: tmdbId, type: type, seen: newValue,
                                    posterPath: posterPath, runtime: movie?.runtime,
                                    genres: movie?.genres ?? [])
-            newValue ? Haptics.success() : Haptics.impact(.light)
+            if newValue { Haptics.success() }
         } catch {
             state = previousState
             if !error.isCancellation { errorMessage = error.localizedDescription }
@@ -281,7 +303,7 @@ final class MediaDetailViewModel {
         do {
             try await api.markShowSeen(showTmdbId: tmdbId, seen: newValue, seasons: allSeasons,
                                        posterPath: posterPath, genres: show?.genres ?? [])
-            newValue ? Haptics.success() : Haptics.impact(.light)
+            if newValue { Haptics.success() }
         } catch {
             state = previousState
             episodesSeen = previousEpisodes
@@ -299,7 +321,6 @@ final class MediaDetailViewModel {
         applyLocalState(seen: seen, liked: newValue)
         do {
             try await api.markLiked(tmdbId: tmdbId, type: type, liked: newValue, posterPath: posterPath)
-            Haptics.impact(newValue ? .medium : .light)
         } catch {
             applyLocalState(seen: seen, liked: !newValue)
             if !error.isCancellation { errorMessage = error.localizedDescription }
@@ -323,7 +344,6 @@ final class MediaDetailViewModel {
             } else {
                 try await api.removeFromWatchlist(tmdbId: tmdbId, type: type)
             }
-            adding ? Haptics.success() : Haptics.impact(.light)
             await syncReleaseNotifications(adding: adding)
         } catch {
             state = previous
@@ -351,7 +371,6 @@ final class MediaDetailViewModel {
             } else {
                 try await api.removeItemFromList(listId: listId, tmdbId: tmdbId, type: type)
             }
-            adding ? Haptics.success() : Haptics.impact(.light)
         } catch {
             state = previous
             if !error.isCancellation { errorMessage = error.localizedDescription }
@@ -408,7 +427,6 @@ final class MediaDetailViewModel {
     /// Sélectionne une saison dans le menu et charge ses épisodes au besoin.
     func selectSeason(_ number: Int) async {
         guard expandedSeason != number else { return }
-        Haptics.selection()
         expandedSeason = number
         await loadSeasonIfNeeded(number)
     }
@@ -438,7 +456,6 @@ final class MediaDetailViewModel {
 
         do {
             try await api.markEpisodeSeen(showTmdbId: showId, season: season, episode: episode, seen: newSeen)
-            Haptics.impact(.light)
         } catch {
             setEpisodesSeen(season: season, episodes: [episode], seen: !newSeen)
             if !error.isCancellation { errorMessage = error.localizedDescription }
@@ -461,7 +478,7 @@ final class MediaDetailViewModel {
 
         do {
             try await api.markSeasonSeen(showTmdbId: showId, season: season, seen: newSeen, episodeNumbers: numbers)
-            newSeen ? Haptics.success() : Haptics.impact(.light)
+            if newSeen { Haptics.success() }
         } catch {
             episodesSeen = previous
             episodeWatchCounts = previousCounts
