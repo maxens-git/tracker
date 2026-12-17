@@ -6,6 +6,10 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		A6CCEB032FD0000100532E72 /* KSPlayer in Frameworks */ = {isa = PBXBuildFile; productRef = A6CCEB022FD0000100532E72 /* KSPlayer */; };
+/* End PBXBuildFile section */
+
 /* Begin PBXFileReference section */
 		A6CCEA9D2FC9FA0100532E72 /* Tracker.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Tracker.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
@@ -36,6 +40,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A6CCEB032FD0000100532E72 /* KSPlayer in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -78,6 +83,7 @@
 			);
 			name = Tracker;
 			packageProductDependencies = (
+				A6CCEB022FD0000100532E72 /* KSPlayer */,
 			);
 			productName = Tracker;
 			productReference = A6CCEA9D2FC9FA0100532E72 /* Tracker.app */;
@@ -107,6 +113,9 @@
 			);
 			mainGroup = A6CCEA942FC9FA0100532E72;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				A6CCEB012FD0000100532E72 /* XCRemoteSwiftPackageReference "KSPlayer" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = A6CCEA9E2FC9FA0100532E72 /* Products */;
 			projectDirPath = "";
@@ -351,6 +360,25 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		A6CCEB012FD0000100532E72 /* XCRemoteSwiftPackageReference "KSPlayer" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/kingslay/KSPlayer.git";
+			requirement = {
+				kind = upToNextMinorVersion;
+				minimumVersion = 2.3.4;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		A6CCEB022FD0000100532E72 /* KSPlayer */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A6CCEB012FD0000100532E72 /* XCRemoteSwiftPackageReference "KSPlayer" */;
+			productName = KSPlayer;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = A6CCEA952FC9FA0100532E72 /* Project object */;
 }

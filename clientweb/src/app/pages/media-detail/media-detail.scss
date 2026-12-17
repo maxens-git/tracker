@@ -355,6 +355,7 @@
 }
 
 .ep-still {
+  position: relative;
   display: grid;
   overflow: hidden;
   width: 150px;
@@ -627,5 +628,21 @@
 
   .create-list-form {
     grid-template-columns: 1fr;
+  }
+}
+
+/* Barre « déjà regardé » en bas de la vignette d'un épisode en cours de lecture. */
+.ep-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 4px;
+  background: rgb(0 0 0 / 0.45);
+
+  span {
+    display: block;
+    height: 100%;
+    background: var(--p-primary-color);
   }
 }

@@ -17,6 +17,17 @@ RUN dotnet publish TrackerApi.csproj -c Release -o /app/publish /p:UseAppHost=fa
 
 # Final image
 FROM mcr.microsoft.com/dotnet/aspnet:9.0 AS final
+# ffmpeg : lecture web (conversion du son en AAC, pistes audio/sous-titres, transcodage HEVC → H.264).
+# Sur amd64, pilote VAAPI Intel (iHD, dépôt non-free) pour l'encodage Quick Sync optionnel : il ne sert
+# que si /dev/dri est passé au conteneur et que l'encodeur « Intel Quick Sync » est choisi dans les réglages.
+RUN if [ "$(dpkg --print-architecture)" = "amd64" ]; then \
+        sed -i 's/^Components: main$/Components: main non-free non-free-firmware/' /etc/apt/sources.list.d/debian.sources; \
+        extra="intel-media-va-driver-non-free"; \
+    fi \
+    && apt-get update \
+    && apt-get install -y --no-install-recommends ffmpeg ${extra:-} \
+    && rm -rf /var/lib/apt/lists/*
+ENV LIBVA_DRIVER_NAME=iHD
 WORKDIR /app
 COPY --from=backend-builder /app/publish .
 ENV ASPNETCORE_URLS=http://+:8080

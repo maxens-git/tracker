@@ -8,7 +8,10 @@ public class RequestLogMiddleware(RequestDelegate next, SystemLogQueue queue)
     public async Task Invoke(HttpContext context)
     {
         PathString path = context.Request.Path;
-        if (!path.StartsWithSegments("/api") || path.StartsWithSegments("/api/logs"))
+        // Sous-titres et statistiques sont interrogés toutes les quelques secondes pendant la lecture : on ne les journalise pas.
+        if (!path.StartsWithSegments("/api") || path.StartsWithSegments("/api/logs") ||
+            (path.StartsWithSegments("/api/playback/stream") &&
+             (path.Value!.Contains("/subtitles/", StringComparison.Ordinal) || path.Value.EndsWith("/stats", StringComparison.Ordinal))))
         {
             await next(context);
             return;

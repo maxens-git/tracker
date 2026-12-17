@@ -3,7 +3,7 @@
 //  Tracker
 //
 //  Étagère d'affiches (Tendances, Films populaires, Similaires…) : un titre,
-//  puis des `MediaCard` qui s'ouvrent en zoom sur leur fiche.
+//  puis des affiches seules (comme l'app TV) qui s'ouvrent en zoom sur leur fiche.
 //
 
 import SwiftUI
@@ -28,7 +28,8 @@ struct MediaShelf: View {
                     MediaCard(posterPath: item.posterPath,
                               title: item.displayTitle,
                               subtitle: item.year,
-                              seen: seenKeys.contains(item.uniqueKey))
+                              seen: seenKeys.contains(item.uniqueKey),
+                              showsCaption: false)
                         .frame(width: cardWidth)
                         .zoomSource(route, in: zoomNamespace)
                 }

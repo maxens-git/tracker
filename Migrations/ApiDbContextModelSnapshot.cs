@@ -105,6 +105,22 @@ namespace TrackerApi.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("varchar(500)");
 
+                    b.Property<string>("PreferredAudioLanguage")
+                        .HasMaxLength(10)
+                        .HasColumnType("varchar(10)");
+
+                    b.Property<string>("PreferredLanguage")
+                        .HasMaxLength(10)
+                        .HasColumnType("varchar(10)");
+
+                    b.Property<string>("PreferredQuality")
+                        .HasMaxLength(10)
+                        .HasColumnType("varchar(10)");
+
+                    b.Property<string>("PreferredSubtitleLanguage")
+                        .HasMaxLength(10)
+                        .HasColumnType("varchar(10)");
+
                     b.Property<string>("ProwlarrApiKey")
                         .HasMaxLength(200)
                         .HasColumnType("varchar(200)");
@@ -127,6 +143,14 @@ namespace TrackerApi.Migrations
 
                     b.Property<bool>("TorrentsEnabled")
                         .HasColumnType("tinyint(1)");
+
+                    b.Property<string>("TranscodeHardware")
+                        .HasMaxLength(10)
+                        .HasColumnType("varchar(10)");
+
+                    b.Property<string>("TranscodeMaxResolution")
+                        .HasMaxLength(10)
+                        .HasColumnType("varchar(10)");
 
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("datetime(6)");
@@ -283,6 +307,65 @@ namespace TrackerApi.Migrations
                         .IsUnique();
 
                     b.ToTable("MediaListItems");
+                });
+
+            modelBuilder.Entity("Tracker.Models.PlaybackProgress", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime?>("CompletedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<double>("DurationSeconds")
+                        .HasColumnType("double");
+
+                    b.Property<int>("EpisodeNumber")
+                        .HasColumnType("int");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("varchar(1000)");
+
+                    b.Property<string>("Magnet")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
+                    b.Property<int>("MediaType")
+                        .HasColumnType("int");
+
+                    b.Property<double>("PositionSeconds")
+                        .HasColumnType("double");
+
+                    b.Property<string>("PosterPath")
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
+
+                    b.Property<int>("SeasonNumber")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Title")
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
+
+                    b.Property<int>("TmdbId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UpdatedAt");
+
+                    b.HasIndex("TmdbId", "MediaType", "SeasonNumber", "EpisodeNumber")
+                        .IsUnique();
+
+                    b.ToTable("PlaybackProgress");
                 });
 
             modelBuilder.Entity("Tracker.Models.ReleaseNotification", b =>

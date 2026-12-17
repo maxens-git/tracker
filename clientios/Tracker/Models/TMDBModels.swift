@@ -101,9 +101,12 @@ struct TMDBMovie: Decodable, Identifiable, Equatable {
     let revenue: Int?
     let genres: [TMDBGenre]?
     let imdbId: String?
+    /// Titre en VO (recherche des sources).
+    let originalTitle: String?
 
     enum CodingKeys: String, CodingKey {
         case id, title, overview, runtime, budget, revenue, genres
+        case originalTitle = "original_title"
         case posterPath = "poster_path"
         case backdropPath = "backdrop_path"
         case releaseDate = "release_date"
@@ -129,9 +132,12 @@ struct TMDBShow: Decodable, Identifiable, Equatable {
     let inProduction: Bool?
     /// Statut TMDB brut : "Returning Series", "Ended", "Canceled", "In Production"…
     let status: String?
+    /// Titre en VO (recherche des sources).
+    let originalName: String?
 
     enum CodingKeys: String, CodingKey {
         case id, name, overview, genres, seasons, status
+        case originalName = "original_name"
         case posterPath = "poster_path"
         case backdropPath = "backdrop_path"
         case firstAirDate = "first_air_date"

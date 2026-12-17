@@ -91,6 +91,16 @@ html {
   }
 }
 
+/* Lecteur plein écran ouvert : la page dessous ne défile plus, et les toasts
+   (ex. « Marqué comme vu ») passent au-dessus du lecteur. */
+body.player-open {
+  overflow: hidden;
+
+  .p-toast {
+    z-index: 2100 !important;
+  }
+}
+
 html,
 body {
   min-height: 100%;

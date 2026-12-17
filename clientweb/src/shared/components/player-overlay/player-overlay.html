@@ -1,0 +1,272 @@
+@if (open()) {
+  <div #overlay class="player-overlay" role="dialog" aria-modal="true" [attr.aria-label]="'Lecture : ' + title()"
+    [class.idle]="session() && !showControls()" (mousemove)="onActivity()" (touchstart)="onActivity()">
+    <header class="top-bar" [class.hidden]="session() && !showControls()">
+      <button pButton type="button" text rounded icon="pi pi-arrow-left" class="on-dark"
+        (click)="close()" aria-label="Fermer le lecteur"></button>
+      <div class="titles">
+        <h2>{{ title() }}</h2>
+        @if (session(); as s) {
+          <div class="sub">
+            @if (s.release) { <app-release-tags [release]="s.release" [dark]="true" /> }
+            @if (info()?.videoTranscoded) {
+              <span class="badge">Conversion {{ info()!.videoCodec.toUpperCase() }}{{ info()!.hdr ? ' HDR' : '' }}</span>
+            }
+            <span class="file">{{ s.stream.fileName }}</span>
+          </div>
+        }
+      </div>
+      @if (session(); as s) {
+        <div class="tools">
+          @if (s.stream.videoFiles.length > 1) {
+            <select class="file-select" [ngModel]="s.stream.fileName" (ngModelChange)="switchFile($event)"
+              aria-label="Changer de fichier">
+              @for (f of s.stream.videoFiles; track f.link) {
+                <option [value]="f.filename">{{ f.filename }} ({{ formatSize(f.size) }})</option>
+              }
+            </select>
+          }
+          <a pButton text rounded icon="pi pi-download" class="on-dark" [href]="s.stream.directLink"
+            target="_blank" rel="noopener"
+            aria-label="Télécharger le fichier"></a>
+          <button pButton type="button" text rounded icon="pi pi-copy" class="on-dark"
+            (click)="copyLink(s.stream.directLink)"
+            aria-label="Copier le lien direct"></button>
+        </div>
+      }
+    </header>
+
+    <div class="stage">
+      @switch (state().kind) {
+        @case ('loading') {
+          @let st = state();
+          <div class="message">
+            <i class="pi pi-spin pi-spinner"></i>
+            <p>{{ st.kind === 'loading' ? st.message : '' }}</p>
+            <button pButton type="button" outlined label="Annuler" class="on-dark" (click)="close()"></button>
+          </div>
+        }
+        @case ('error') {
+          @let st = state();
+          <div class="message">
+            <i class="pi pi-exclamation-circle"></i>
+            <p>{{ st.kind === 'error' ? st.message : '' }}</p>
+            <button pButton type="button" label="Fermer" (click)="close()"></button>
+          </div>
+        }
+        @case ('playing') {
+          @if (session(); as s) {
+            @if (playbackError()) {
+              <div class="message">
+                <i class="pi pi-exclamation-triangle"></i>
+                @if (info()) {
+                  <p>La lecture a été interrompue (fichier injoignable, conversion impossible ou session expirée).</p>
+                } @else {
+                  <p>Le navigateur ne sait pas lire ce fichier (souvent un MKV en HEVC ou avec un son DTS).</p>
+                }
+                <div class="actions">
+                  <button pButton type="button" icon="pi pi-refresh" label="Réessayer" (click)="retry()"></button>
+                  <a pButton outlined class="on-dark" [href]="vlcLink(s.stream.directLink)" icon="pi pi-external-link" label="Ouvrir dans VLC"></a>
+                  <a pButton outlined class="on-dark" [href]="s.stream.directLink" target="_blank" rel="noopener"
+                    icon="pi pi-download" label="Télécharger"></a>
+                </div>
+              </div>
+            } @else {
+              <video #video
+                [attr.src]="src() || null"
+                [attr.data-format]="videoFormat()"
+                [style.--ratio]="forcedRatio()"
+                playsinline
+                preload="auto"
+                (click)="togglePlay()"
+                (dblclick)="toggleFullscreen()"
+                (loadedmetadata)="onLoadedMetadata()"
+                (timeupdate)="onTimeUpdate()"
+                (progress)="updateBuffered()"
+                (play)="onPlayState()"
+                (pause)="onPlayState()"
+                (waiting)="buffering.set(true)"
+                (playing)="buffering.set(false)"
+                (canplay)="buffering.set(false)"
+                (volumechange)="onVolumeChange()"
+                (ended)="onEnded()"
+                (error)="onVideoError()"
+              ></video>
+
+              @if (buffering()) {
+                <div class="buffering" aria-live="polite"><i class="pi pi-spin pi-spinner" aria-label="Chargement"></i></div>
+              }
+
+              <div class="controls" [class.hidden]="!showControls()">
+                <div class="seek" [style.--played]="playedPct() + '%'" [style.--buffered]="bufferedPct() + '%'">
+                  <input type="range" min="0" [max]="duration() || 0" step="any"
+                    [value]="displayedPosition()" [disabled]="!duration()"
+                    (input)="onSeekInput($event)" (change)="onSeekCommit($event)" aria-label="Position de lecture" />
+                </div>
+
+                <div class="row">
+                  <button type="button" class="ctl" (click)="togglePlay()" [attr.aria-label]="paused() ? 'Lecture' : 'Pause'">
+                    <i class="pi" [class.pi-play]="paused()" [class.pi-pause]="!paused()"></i>
+                  </button>
+                  <button type="button" class="ctl" (click)="skip(-10)" aria-label="Reculer de 10 secondes">
+                    <i class="pi pi-backward"></i>
+                  </button>
+                  <button type="button" class="ctl" (click)="skip(10)" aria-label="Avancer de 10 secondes">
+                    <i class="pi pi-forward"></i>
+                  </button>
+
+                  <div class="volume">
+                    <button type="button" class="ctl" (click)="toggleMute()" [attr.aria-label]="muted() ? 'Activer le son' : 'Couper le son'">
+                      <i class="pi" [class.pi-volume-off]="muted() || volume() === 0"
+                        [class.pi-volume-down]="!muted() && volume() > 0 && volume() < 0.5"
+                        [class.pi-volume-up]="!muted() && volume() >= 0.5"></i>
+                    </button>
+                    <input type="range" min="0" max="1" step="0.05" [value]="muted() ? 0 : volume()"
+                      (input)="onVolumeInput($event)" aria-label="Volume" />
+                  </div>
+
+                  <span class="time">{{ formatTime(displayedPosition()) }} / {{ formatTime(duration()) }}</span>
+                  <span class="spacer"></span>
+
+                  @if (info(); as i) {
+                    @if (i.audioTracks.length > 1) {
+                      <div class="menu-anchor">
+                        <button type="button" class="ctl labelled" (click)="toggleMenu('audio')"
+                          [attr.aria-expanded]="menu() === 'audio'" aria-haspopup="menu" aria-label="Piste audio">
+                          <i class="pi pi-headphones"></i><span class="ctl-label">Audio</span>
+                        </button>
+                        @if (menu() === 'audio') {
+                          <div class="menu" role="menu" aria-label="Pistes audio">
+                            @for (a of i.audioTracks; track a.index) {
+                              <button type="button" role="menuitemradio" [attr.aria-checked]="audio() === a.index"
+                                (click)="setAudio(a.index)">
+                                <i class="pi pi-check" [class.off]="audio() !== a.index"></i>{{ audioLabel(a) }}
+                              </button>
+                            }
+                          </div>
+                        }
+                      </div>
+                    }
+                    @if (i.subtitleTracks.length > 0) {
+                      <div class="menu-anchor">
+                        <button type="button" class="ctl labelled" (click)="toggleMenu('subtitles')"
+                          [class.active]="subtitle() !== null"
+                          [attr.aria-expanded]="menu() === 'subtitles'" aria-haspopup="menu" aria-label="Sous-titres">
+                          <i class="pi pi-comment"></i><span class="ctl-label">Sous-titres</span>
+                        </button>
+                        @if (menu() === 'subtitles') {
+                          <div class="menu" role="menu" aria-label="Sous-titres">
+                            <button type="button" role="menuitemradio" [attr.aria-checked]="subtitle() === null"
+                              (click)="setSubtitle(null)">
+                              <i class="pi pi-check" [class.off]="subtitle() !== null"></i>Désactivés
+                            </button>
+                            @for (t of i.subtitleTracks; track t.index) {
+                              <button type="button" role="menuitemradio" [attr.aria-checked]="subtitle() === t.index"
+                                [disabled]="!t.textBased" (click)="setSubtitle(t.index)">
+                                <i class="pi pi-check" [class.off]="subtitle() !== t.index"></i>{{ subtitleLabel(t) }}
+                              </button>
+                            }
+                          </div>
+                        }
+                      </div>
+                    }
+                  }
+
+                  <div class="menu-anchor">
+                    <button type="button" class="ctl" (click)="toggleMenu('format')" [class.active]="videoFormat() !== 'fit'"
+                      [attr.aria-expanded]="menu() === 'format'" aria-haspopup="menu" aria-label="Format d'image">
+                      <i class="pi pi-expand"></i>
+                    </button>
+                    @if (menu() === 'format') {
+                      <div class="menu" role="menu" aria-label="Format d'image">
+                        @for (f of formats; track f.value) {
+                          <button type="button" role="menuitemradio" [attr.aria-checked]="videoFormat() === f.value"
+                            (click)="setVideoFormat(f.value)">
+                            <i class="pi pi-check" [class.off]="videoFormat() !== f.value"></i>{{ f.label }}
+                          </button>
+                        }
+                      </div>
+                    }
+                  </div>
+                  <button type="button" class="ctl" (click)="toggleStats()" [class.active]="statsOpen()"
+                    [attr.aria-pressed]="statsOpen()" aria-label="Informations de lecture">
+                    <i class="pi pi-info-circle"></i>
+                  </button>
+                  <button type="button" class="ctl" (click)="toggleFullscreen()"
+                    [attr.aria-label]="fullscreen() ? 'Quitter le plein écran' : 'Plein écran'">
+                    <i class="pi" [class.pi-window-maximize]="!fullscreen()" [class.pi-window-minimize]="fullscreen()"></i>
+                  </button>
+                </div>
+              </div>
+            }
+
+            @if (statsOpen() && !playbackError()) {
+              <aside class="stats" aria-label="Informations de lecture">
+                <header>
+                  <strong>Informations de lecture</strong>
+                  <button type="button" class="ctl small" (click)="toggleStats()" aria-label="Fermer les informations">
+                    <i class="pi pi-times"></i>
+                  </button>
+                </header>
+
+                @if (health(); as h) {
+                  <p class="health" [class]="'health ' + h.level"><i class="pi"
+                    [class.pi-check-circle]="h.level === 'ok'" [class.pi-exclamation-triangle]="h.level !== 'ok'"></i>{{ h.message }}</p>
+                }
+
+                <h3>Source</h3>
+                <dl>
+                  <dt>Fichier</dt><dd>{{ sourceFileLabel() }}</dd>
+                  @if (info()) {
+                    <dt>Vidéo</dt><dd>{{ sourceVideoLabel() }}</dd>
+                    <dt>Audio</dt><dd>{{ currentAudio() ? audioLabel(currentAudio()!) : '—' }}</dd>
+                  }
+                </dl>
+
+                <h3>Envoyé au navigateur</h3>
+                <dl>
+                  <dt>Vidéo</dt><dd>{{ outputVideoLabel() }}</dd>
+                  @if (info()) {
+                    <dt>Audio</dt><dd>{{ outputAudioLabel() }}</dd>
+                    @if (serverStats(); as st) {
+                      <dt>{{ st.videoCopy ? 'Remux' : 'Conversion' }}</dt>
+                      <dd>
+                        @if (st.speed !== null) { {{ st.speed.toFixed(2) }}× le temps réel }
+                        @if (!st.videoCopy && st.fps !== null) { · {{ st.fps | number: '1.0-0' }} i/s }
+                        @if (!st.running) { · terminée }
+                      </dd>
+                      <dt>Avance serveur</dt><dd>{{ serverLead() !== null ? (serverLead()! | number: '1.0-0') + ' s' : '—' }}</dd>
+                    }
+                    <dt>Débit reçu</dt><dd>{{ formatBitrate(throughput()) }}</dd>
+                  }
+                </dl>
+
+                <h3>Navigateur</h3>
+                <dl>
+                  @if (browserStats(); as b) {
+                    <dt>Image</dt><dd>{{ resolutionLabel(b.width, b.height) }}</dd>
+                    <dt>Tampon</dt><dd>{{ b.bufferAhead | number: '1.0-0' }} s d'avance</dd>
+                    <dt>Images perdues</dt><dd>{{ b.dropped }} / {{ b.total }}</dd>
+                  } @else {
+                    <dt>État</dt><dd>En attente de la vidéo…</dd>
+                  }
+                </dl>
+              </aside>
+            }
+
+            @if (nextTarget() && (nearEnd() || countdown() !== null)) {
+              <div class="next-episode">
+                <button pButton type="button" icon="pi pi-step-forward" iconPos="right"
+                  [label]="countdown() !== null ? 'Épisode suivant dans ' + countdown() + ' s' : 'Épisode suivant · ' + nextLabel()"
+                  (click)="playNext()"></button>
+                @if (countdown() !== null) {
+                  <button pButton type="button" text class="on-dark" label="Annuler" (click)="stopCountdown()"></button>
+                }
+              </div>
+            }
+          }
+        }
+      }
+    </div>
+  </div>
+}

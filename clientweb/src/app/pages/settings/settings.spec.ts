@@ -12,7 +12,7 @@ describe('SettingsPage API consistency', () => {
     ntfyEnabled: false, notifyDaysAhead: 1, notificationHour: 9,
     notificationMinute: 0, torrentsEnabled: true, updatedAt: '2026-01-01T00:00:00Z',
   };
-  let api: { settings: ReturnType<typeof vi.fn>; updateSettings: ReturnType<typeof vi.fn>; sendTestNotification: ReturnType<typeof vi.fn>; calendarInfo: ReturnType<typeof vi.fn> };
+  let api: { settings: ReturnType<typeof vi.fn>; updateSettings: ReturnType<typeof vi.fn>; sendTestNotification: ReturnType<typeof vi.fn>; calendarInfo: ReturnType<typeof vi.fn>; transcodeHardware: ReturnType<typeof vi.fn> };
   let messages: { add: ReturnType<typeof vi.fn> };
   let page: SettingsPage;
 
@@ -20,6 +20,7 @@ describe('SettingsPage API consistency', () => {
     api = {
       settings: vi.fn(() => of(saved)), updateSettings: vi.fn(() => of(saved)),
       sendTestNotification: vi.fn(() => of(null)), calendarInfo: vi.fn(() => of({ httpsUrl: 'https://tracker.example/calendar.ics' })),
+      transcodeHardware: vi.fn(() => of({ vaapiAvailable: false, device: '/dev/dri/renderD128', reason: 'absent' })),
     };
     messages = { add: vi.fn() };
     TestBed.configureTestingModule({ providers: [

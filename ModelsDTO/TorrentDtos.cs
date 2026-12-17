@@ -15,7 +15,17 @@ public record TorrentResultDto(
     string Indexer,
     string MagnetUrl,
     string? Category,
-    DateTimeOffset? PublishDate);
+    DateTimeOffset? PublishDate,
+    ReleaseInfoDto? Release = null);
+
+/// <summary>Infos extraites du nom de release (cf. <c>ReleaseParser</c>) ; champs null si non reconnus.</summary>
+public record ReleaseInfoDto(
+    string? Resolution,
+    bool Hdr,
+    string? Codec,
+    string? Language,
+    string? Source,
+    bool SeasonPack);
 
 /// <summary>Requête de débridage : le magnet choisi par l'utilisateur.</summary>
 public record DebridRequestDto(string Magnet);

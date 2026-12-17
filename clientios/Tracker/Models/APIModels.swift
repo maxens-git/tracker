@@ -169,6 +169,14 @@ struct AppSettingsDTO: Codable {
     var tmdbLanguage: String?
     var updatedAt: Date?
     var iosLocalNotificationsEnabled: Bool? = nil
+    /// Lecture en un clic : qualité (« 2160p » / « 1080p » / « 720p ») et langue
+    /// (« VF » / « MULTI » / « VOSTFR ») préférées. "" = aucune préférence, nil = inchangé.
+    var preferredQuality: String? = nil
+    var preferredLanguage: String? = nil
+    /// Lecteur : langue audio (code ISO 639-1 ou « original ») et des sous-titres
+    /// (code ISO 639-1 ou « off ») choisies à l'ouverture. "" = automatique, nil = inchangé.
+    var preferredAudioLanguage: String? = nil
+    var preferredSubtitleLanguage: String? = nil
 }
 
 struct TrackedMedia: Codable, Identifiable, Hashable {

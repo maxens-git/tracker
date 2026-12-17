@@ -32,6 +32,12 @@ final class SettingsViewModel {
     var prowlarrUrl = ""
     var prowlarrApiKey = ""
     var allDebridApiKey = ""
+    /// Lecture en un clic : qualité / langue préférées ("" = aucune préférence).
+    var preferredQuality = ""
+    var preferredLanguage = ""
+    /// Pistes du lecteur ("" = automatique).
+    var preferredAudioLanguage = ""
+    var preferredSubtitleLanguage = ""
     var tmdbApiKey = ""
     var tmdbBaseUrl = ""
     var tmdbLanguage = ""
@@ -132,6 +138,10 @@ final class SettingsViewModel {
         prowlarrUrl = settings.prowlarrUrl ?? ""
         prowlarrApiKey = settings.prowlarrApiKey ?? ""
         allDebridApiKey = settings.allDebridApiKey ?? ""
+        preferredQuality = settings.preferredQuality ?? ""
+        preferredLanguage = settings.preferredLanguage ?? ""
+        preferredAudioLanguage = settings.preferredAudioLanguage ?? ""
+        preferredSubtitleLanguage = settings.preferredSubtitleLanguage ?? ""
         tmdbApiKey = settings.tmdbApiKey ?? ""
         tmdbBaseUrl = settings.tmdbBaseUrl ?? ""
         tmdbLanguage = settings.tmdbLanguage ?? ""
@@ -207,7 +217,11 @@ final class SettingsViewModel {
             tmdbBaseUrl: tmdbBaseUrl.trimmedOrNil,
             tmdbLanguage: tmdbLanguage.trimmedOrNil,
             updatedAt: nil,
-            iosLocalNotificationsEnabled: notificationDelivery == .tracker)
+            iosLocalNotificationsEnabled: notificationDelivery == .tracker,
+            preferredQuality: preferredQuality,
+            preferredLanguage: preferredLanguage,
+            preferredAudioLanguage: preferredAudioLanguage,
+            preferredSubtitleLanguage: preferredSubtitleLanguage)
     }
 
     // MARK: Notifications locales

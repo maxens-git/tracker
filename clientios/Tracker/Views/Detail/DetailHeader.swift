@@ -2,85 +2,69 @@
 //  DetailHeader.swift
 //  Tracker
 //
-//  En-tête d'une fiche : image large étirable fondue vers le fond de page,
-//  puis l'affiche qui chevauche son bas, avec le titre et les métadonnées.
+//  En-tête d'une fiche, sur le modèle de l'app TV : une grande image bord à
+//  bord, étirable, qui monte sous la barre de navigation ; le titre (en New
+//  York), les métadonnées et les genres reposent, centrés, sur un voile sombre
+//  au bas de l'image. Le texte y reste blanc dans les deux thèmes.
 //
 
 import SwiftUI
 
 struct DetailHeader: View {
-    static let backdropHeight: CGFloat = 280
-    /// Identifiant de la transition zoom affiche → plein écran.
-    static let posterTransitionID = "poster"
-    /// Débord de l'affiche sur l'image large.
-    private static let posterOverlap: CGFloat = 54
+    /// Hauteur de l'image : le haut de l'écran, comme les fiches de l'app TV.
+    static let backdropHeight: CGFloat = 470
 
     let title: String
-    let posterPath: String?
     let backdropPath: String?
+    let posterPath: String?
     let rating: Double?
     let typeLabel: String
     let releaseDate: String?
     let status: String?
-    let posterNamespace: Namespace.ID
-    @Binding var showingPoster: Bool
+    let genres: [String]
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    /// Affiche à côté du titre ; en tailles d'accessibilité, au-dessus, pour
-    /// que le titre garde toute la largeur et ne se coupe pas au milieu d'un mot.
-    private var layout: AnyLayout {
-        dynamicTypeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 16))
-            : AnyLayout(HStackLayout(alignment: .bottom, spacing: 16))
+    var body: some View {
+        StretchyBackdrop(backdropPath: backdropPath, posterPath: posterPath,
+                         height: Self.backdropHeight + (dynamicTypeSize.isAccessibilitySize ? 140 : 0))
+            .overlay(alignment: .bottom) { caption }
     }
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            StretchyBackdrop(path: backdropPath, height: Self.backdropHeight)
+    private var caption: some View {
+        VStack(spacing: 8) {
+            Text(typeLabel.uppercased())
+                .font(.caption.weight(.semibold))
+                .tracking(0.6)
+                .foregroundStyle(.white.opacity(0.75))
+                .accessibilityHidden(true)
 
-            layout {
-                Button {
-                    showingPoster = true
-                } label: {
-                    PosterImage(path: posterPath, cornerRadius: AppRadius.medium)
-                        .frame(width: 106, height: 159)
-                        .overlay {
-                            RoundedRectangle(cornerRadius: AppRadius.medium, style: .continuous)
-                                .strokeBorder(Color.appStroke.opacity(0.4), lineWidth: 0.5)
-                        }
-                        .matchedTransitionSource(id: Self.posterTransitionID, in: posterNamespace)
-                }
-                .buttonStyle(.pressableCard)
-                .disabled(posterPath == nil)
-                .accessibilityLabel("Voir l'affiche")
+            // Signature (DESIGN.md) : le titre de l'œuvre en New York.
+            // Pendant le chargement, un titre fantôme tient la place.
+            Text(title.isEmpty ? "Titre en chargement" : title)
+                .font(.largeTitle.weight(.semibold))
+                .fontDesign(.serif)
+                .foregroundStyle(.white)
+                .multilineTextAlignment(.center)
+                .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 3)
+                .minimumScaleFactor(0.75)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+                .redacted(reason: title.isEmpty ? .placeholder : [])
 
-                VStack(alignment: .leading, spacing: 6) {
-                    // Signature (DESIGN.md) : le titre de l'œuvre en New York.
-                    // Pendant le chargement, un titre fantôme tient la place.
-                    Text(title.isEmpty ? "Titre en chargement" : title)
-                        .font(.title.weight(.semibold))
-                        .fontDesign(.serif)
-                        .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 3)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityAddTraits(.isHeader)
-                        .redacted(reason: title.isEmpty ? .placeholder : [])
-
-                    DetailMetaRow(rating: rating, typeLabel: typeLabel, releaseDate: releaseDate,
-                                  status: status)
-                }
-                .padding(.bottom, 4)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .padding(.horizontal)
-            .padding(.top, -Self.posterOverlap)
+            DetailMetaRow(rating: rating, typeLabel: typeLabel, releaseDate: releaseDate,
+                          status: status, genres: genres)
         }
+        .padding(.horizontal, 24)
+        .padding(.bottom, 20)
+        .frame(maxWidth: AppLayout.readableMaxWidth)
     }
 }
 
 /// Image large qui grandit quand on tire la page vers le bas et reste collée
-/// au bord supérieur (comportement des fiches d'Apple Music).
+/// au bord supérieur. Sans image large, l'affiche floutée la remplace.
 private struct StretchyBackdrop: View {
-    let path: String?
+    let backdropPath: String?
+    let posterPath: String?
     let height: CGFloat
 
     var body: some View {
@@ -90,40 +74,58 @@ private struct StretchyBackdrop: View {
             // overlay : une image `scaledToFill` placée directement dans un
             // `frame` imposerait sa largeur intrinsèque au reste de la page.
             Color.appPlaceholder
-                .overlay {
-                    RemoteImage(url: TMDBService.backdropURL(path, size: "w1280")) {
-                        Color.clear
-                    }
-                }
+                .overlay { image }
                 .frame(width: geo.size.width, height: height + stretch)
-                .overlay(alignment: .bottom) { BackdropFade() }
+                .overlay { BackdropScrim() }
                 .clipped()
                 .offset(y: -stretch)
         }
         .frame(height: height)
         .accessibilityHidden(true)
     }
-}
 
-/// Fondu du bas de l'image vers le fond de page (dans les deux thèmes).
-private struct BackdropFade: View {
-    var body: some View {
-        LinearGradient(stops: [
-            .init(color: .clear, location: 0),
-            .init(color: Color.appBackground.opacity(0.65), location: 0.55),
-            .init(color: Color.appBackground, location: 1)
-        ], startPoint: .top, endPoint: .bottom)
-        .frame(height: 130)
+    @ViewBuilder
+    private var image: some View {
+        if backdropPath != nil {
+            RemoteImage(url: TMDBService.backdropURL(backdropPath, size: "w1280")) {
+                Color.clear
+            }
+        } else if posterPath != nil {
+            RemoteImage(url: TMDBService.posterURL(posterPath, size: "w500")) {
+                Color.clear
+            }
+            .blur(radius: 24)
+        }
     }
 }
 
-/// « ★ 7,8 · Série · 2024 », puis le statut de diffusion d'une série.
-/// Un seul `Text` : il passe à la ligne en très grand texte au lieu d'être tronqué.
+/// Voile sombre : léger en haut (barre d'état et boutons de la barre), dense
+/// en bas sous la légende. Le seul dégradé permis par DESIGN.md.
+private struct BackdropScrim: View {
+    var body: some View {
+        VStack(spacing: 0) {
+            LinearGradient(colors: [.black.opacity(0.4), .clear],
+                           startPoint: .top, endPoint: .bottom)
+                .frame(height: 130)
+            Spacer(minLength: 0)
+            LinearGradient(stops: [
+                .init(color: .clear, location: 0),
+                .init(color: .black.opacity(0.45), location: 0.45),
+                .init(color: .black.opacity(1), location: 1)
+            ], startPoint: .top, endPoint: .bottom)
+            .frame(height: 260)
+        }
+    }
+}
+
+/// « 2024 · ★ 7,8 · En cours », puis « Drame · Thriller ».
+/// Des `Text` qui passent à la ligne en très grand texte au lieu d'être tronqués.
 private struct DetailMetaRow: View {
     let rating: Double?
     let typeLabel: String
     let releaseDate: String?
     let status: String?
+    let genres: [String]
 
     /// Note au format localisé (virgule décimale en français).
     private var ratingText: String? {
@@ -132,23 +134,25 @@ private struct DetailMetaRow: View {
     }
 
     private var line: Text {
-        let rest = [typeLabel, releaseDate].compactMap { $0 }.joined(separator: " · ")
-        if let ratingText {
-            return Text("\(Image(systemName: "star.fill")) \(Text(ratingText).foregroundStyle(.primary)) · \(rest)")
-        }
-        return Text(rest)
+        let rest = [releaseDate, status].compactMap { $0 }.joined(separator: " · ")
+        guard let ratingText else { return Text(rest) }
+        let star = Text("\(Image(systemName: "star.fill")) \(ratingText)")
+        return rest.isEmpty ? star : Text("\(Text(rest)) · \(star)")
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(spacing: 4) {
             line
-                .accessibilityLabel([ratingText.map { "Note \($0) sur 10" }, typeLabel, releaseDate]
+                .monospacedDigit()
+                .accessibilityLabel([typeLabel, releaseDate, ratingText.map { "Note \($0) sur 10" }, status]
                     .compactMap { $0 }.joined(separator: ", "))
-            if let status {
-                Text(status)
+            if !genres.isEmpty {
+                Text(genres.prefix(3).joined(separator: " · "))
+                    .foregroundStyle(.white.opacity(0.7))
             }
         }
-        .font(.subheadline)
-        .foregroundStyle(.secondary)
+        .font(.subheadline.weight(.medium))
+        .foregroundStyle(.white.opacity(0.85))
+        .multilineTextAlignment(.center)
     }
 }

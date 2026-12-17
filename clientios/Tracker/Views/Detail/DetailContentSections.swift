@@ -2,30 +2,12 @@
 //  DetailContentSections.swift
 //  Tracker
 //
-//  Sections de contenu d'une fiche : genres, synopsis, chiffres financiers,
+//  Sections de contenu d'une fiche : notes, synopsis, chiffres financiers,
 //  et les étagères horizontales (bandes-annonces, distribution, similaires).
 //  Chacune reçoit uniquement les valeurs qu'elle affiche.
 //
 
 import SwiftUI
-
-// MARK: - Genres
-
-struct GenresRow: View {
-    let genres: [TMDBGenre]
-
-    var body: some View {
-        ScrollView(.horizontal) {
-            HStack(spacing: 8) {
-                ForEach(genres) { genre in
-                    TagChip(label: genre.name)
-                }
-            }
-        }
-        .scrollIndicators(.hidden)
-        .contentMargins(.horizontal, 16, for: .scrollContent)
-    }
-}
 
 // MARK: - Notes externes
 

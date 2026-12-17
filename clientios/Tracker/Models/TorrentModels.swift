@@ -32,6 +32,8 @@ struct TorrentResult: Codable, Hashable {
     // marque-page (chaîne brute pour la date, round-trip exact vers le backend).
     var category: String? = nil
     var publishDate: String? = nil
+    /// Infos extraites du nom de release (résultats de recherche uniquement).
+    var release: ReleaseInfo? = nil
 }
 
 /// Un torrent mis de côté (marque-page). Étend un résultat de recherche avec un `id`

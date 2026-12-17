@@ -35,6 +35,9 @@ struct RootView: View {
             }
         }
         .task { await loadRemoteSettings() }
+        // Lecteur plein écran global : une lecture lancée depuis n'importe quel écran
+        // (fiche, « Autres sources », accueil) s'ouvre par-dessus toute l'app.
+        .playbackPresenter(.shared)
     }
 
     private var tabs: some View {

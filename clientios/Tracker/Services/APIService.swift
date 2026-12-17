@@ -376,6 +376,44 @@ struct APIService {
         return try await request("/torrents/unlock", method: "POST", body: body)
     }
 
+    // ── Streaming & reprise de lecture ──────────────────────────────────────
+
+    /// Positions de lecture d'un film, ou de tous les épisodes d'une série (plus récentes d'abord).
+    func playbackProgress(tmdbId: Int, type: MediaType) async throws -> [PlaybackProgress] {
+        try await request("/playback", query: [
+            URLQueryItem(name: "tmdbId", value: String(tmdbId)),
+            URLQueryItem(name: "type", value: type.rawValue),
+        ], forceRefresh: true)
+    }
+
+    /// Enregistre la position courante ; le backend logge un visionnage au passage des 90 %.
+    func savePlaybackProgress(_ payload: SavePlaybackProgressRequest) async throws -> SavePlaybackProgressResult {
+        let body = try encoder.encode(payload)
+        return try await request("/playback", method: "PUT", body: body)
+    }
+
+    /// Lectures commencées et non terminées (web ou iOS), plus récentes d'abord.
+    func playbackInProgress(limit: Int = 20) async throws -> [PlaybackProgress] {
+        try await request("/playback/in-progress", query: [URLQueryItem(name: "limit", value: String(limit))],
+                          forceRefresh: true)
+    }
+
+    func deletePlaybackProgress(id: Int) async throws {
+        try await rawRequest("/playback/\(id)", method: "DELETE")
+    }
+
+    /// Lecture en un clic : le backend choisit la meilleure source en cache selon les préférences.
+    func autoPlay(_ payload: AutoPlayRequest) async throws -> AutoPlayResult {
+        let body = try encoder.encode(payload)
+        return try await request("/playback/auto", method: "POST", body: body)
+    }
+
+    /// Débride le magnet et renvoie le lien direct de la vidéo à lire (choisie côté serveur).
+    func resolveStream(_ payload: StreamResolveRequest) async throws -> StreamResolveResult {
+        let body = try encoder.encode(payload)
+        return try await request("/playback/resolve", method: "POST", body: body)
+    }
+
     // ── Marque-pages torrents ──────────────────────────────────────────────
 
     func torrentBookmarks() async throws -> [TorrentBookmark] {

@@ -118,6 +118,78 @@
           <input pInputText name="allDebridApiKey" maxlength="200" type="password" [(ngModel)]="form.allDebridApiKey" autocomplete="new-password" />
         </label>
 
+        <p class="panel-hint">
+          Lecture en un clic : la source est choisie automatiquement parmi celles en cache AllDebrid,
+          en privilégiant cette qualité et cette langue.
+        </p>
+        <div class="field">
+          <span>Qualité préférée</span>
+          <p-selectbutton name="preferredQuality" [options]="qualityOptions" optionLabel="label" optionValue="value"
+            [allowEmpty]="false" [(ngModel)]="form.preferredQuality" ariaLabel="Qualité préférée" />
+        </div>
+        <div class="field">
+          <span>Langue préférée</span>
+          <p-selectbutton name="preferredLanguage" [options]="languageOptions" optionLabel="label" optionValue="value"
+            [allowEmpty]="false" [(ngModel)]="form.preferredLanguage" ariaLabel="Langue préférée" />
+        </div>
+
+        <p class="panel-hint">
+          Pistes choisies à l’ouverture du lecteur (web et iOS). Les sous-titres s’affichent quand l’audio est dans une
+          autre langue ; sinon seuls les sous-titres forcés le sont. Automatique : selon la langue préférée ci-dessus.
+        </p>
+        <div class="field">
+          <span>Audio préféré</span>
+          <p-select name="preferredAudioLanguage" [options]="audioLanguageOptions" optionLabel="label" optionValue="value"
+            [(ngModel)]="form.preferredAudioLanguage" ariaLabel="Audio préféré" appendTo="body" />
+        </div>
+        <div class="field">
+          <span>Sous-titres préférés</span>
+          <p-select name="preferredSubtitleLanguage" [options]="subtitleLanguageOptions" optionLabel="label" optionValue="value"
+            [(ngModel)]="form.preferredSubtitleLanguage" ariaLabel="Sous-titres préférés" appendTo="body" />
+        </div>
+
+        <div class="form-actions">
+          <button pButton type="submit" [loading]="saving()" [disabled]="saving() || testing() || importing()"
+            [icon]="saved() ? 'pi pi-check' : 'pi pi-save'" [label]="saved() ? 'Enregistré' : 'Enregistrer'"></button>
+        </div>
+      </form>
+    </p-card>
+
+    <p-card header="Lecture web">
+      <form class="panel-form" (ngSubmit)="save()">
+        <p class="panel-hint">
+          Quand le navigateur ne sait pas lire la vidéo (HEVC, 10 bits, HDR), le serveur la convertit en H.264.
+          L’iGPU Intel encode la 4K en temps réel sans charger le processeur ; sur le processeur, la 4K risque de saccader.
+        </p>
+        <div class="field">
+          <span>Encodage</span>
+          <p-selectbutton name="transcodeHardware" [options]="hardwareOptions" optionLabel="label" optionValue="value"
+            [allowEmpty]="false" [(ngModel)]="form.transcodeHardware" ariaLabel="Encodage" />
+        </div>
+        <p class="panel-hint hardware-status">
+          @if (hardwareChecking()) {
+            <i class="pi pi-spin pi-spinner"></i> Test de l’iGPU Intel…
+          } @else if (hardware(); as hw) {
+            @if (hw.vaapiAvailable) {
+              <i class="pi pi-check-circle"></i> iGPU Intel disponible ({{ hw.device }}).
+            } @else {
+              <i class="pi pi-exclamation-triangle"></i> iGPU Intel indisponible : {{ hw.reason }}
+              @if (form.transcodeHardware === 'vaapi') { Le processeur sera utilisé à la place. }
+            }
+            <button pButton type="button" text size="small" label="Retester" (click)="checkHardware(true)"></button>
+          } @else {
+            Impossible de tester l’iGPU Intel.
+          }
+        </p>
+        <div class="field">
+          <span>Définition maximale</span>
+          <p-selectbutton name="transcodeMaxResolution" [options]="maxResolutionOptions" optionLabel="label" optionValue="value"
+            [allowEmpty]="false" [(ngModel)]="form.transcodeMaxResolution" ariaLabel="Définition maximale" />
+        </div>
+        @if (form.transcodeMaxResolution === '2160p' && form.transcodeHardware !== 'vaapi') {
+          <p class="panel-hint">La 4K sur le processeur demande beaucoup de puissance : vérifiez la vitesse de conversion dans les informations du lecteur (touche I).</p>
+        }
+
         <div class="form-actions">
           <button pButton type="submit" [loading]="saving()" [disabled]="saving() || testing() || importing()"
             [icon]="saved() ? 'pi pi-check' : 'pi pi-save'" [label]="saved() ? 'Enregistré' : 'Enregistrer'"></button>

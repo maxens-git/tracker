@@ -74,6 +74,8 @@ builder.Services.AddHttpClient<SeenMediaMetadataBackfillService>();
 builder.Services.AddScoped<IcsCalendarService>();
 builder.Services.AddScoped<ReleaseTrackingService>();
 builder.Services.AddScoped<FavoriteTheaterService>();
+builder.Services.AddScoped<PlaybackService>();
+builder.Services.AddSingleton<StreamTranscoder>();
 builder.Services.AddMemoryCache();
 builder.Services.AddHttpClient<TmdbReleaseService>();
 builder.Services.AddHttpClient<NtfyService>();

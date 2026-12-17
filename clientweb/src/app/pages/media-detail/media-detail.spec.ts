@@ -37,6 +37,7 @@ describe('MediaDetail API consistency', () => {
       markSeasonSeen: vi.fn(() => of({})),
       markEpisodeSeen: vi.fn(() => of({})),
       addWatch: vi.fn(() => of({ id: 9, watchedAt: '2026-01-01T00:00:00Z' })),
+      playbackProgress: vi.fn(() => of([])),
     };
   }
 

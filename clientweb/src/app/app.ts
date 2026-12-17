@@ -11,17 +11,20 @@ import {
 import { ToastModule } from 'primeng/toast';
 import { ProgressBarModule } from 'primeng/progressbar';
 import { Nav } from '../shared/components/nav/nav';
+import { PlayerOverlay } from '../shared/components/player-overlay/player-overlay';
 import { ThemeService } from '../shared/services/theme';
+import { PlayerService } from '../shared/services/player';
 
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [RouterOutlet, Nav, ToastModule, ProgressBarModule],
+  imports: [RouterOutlet, Nav, ToastModule, ProgressBarModule, PlayerOverlay],
   templateUrl: './app.html',
   styleUrl: './app.scss',
 })
 export class App {
   private readonly router = inject(Router);
+  readonly player = inject(PlayerService);
 
   // Vrai pendant qu'une navigation est en cours (chunk lazy en cours de
   // téléchargement inclus). Alimente la barre de progression en haut de page

@@ -8,6 +8,8 @@ import { Api, withUserStates } from '../../../shared/services/api';
 import { MediaItem } from '../../../shared/interfaces/media';
 import { MediaRow } from '../../../shared/components/media-row/media-row';
 import { ContinueRow, ContinueItem } from '../../../shared/components/continue-row/continue-row';
+import { PlaybackRow } from '../../../shared/components/playback-row/playback-row';
+import { SettingsState } from '../../../shared/services/settings-state';
 import { Spinner } from '../../../shared/components/spinner/spinner';
 import { ButtonModule } from 'primeng/button';
 import { TagModule } from 'primeng/tag';
@@ -26,13 +28,15 @@ interface HomeData {
 @Component({
   selector: 'app-home',
   standalone: true,
-  imports: [CommonModule, RouterLink, MediaRow, ContinueRow, Spinner, ButtonModule, TagModule, MessageModule],
+  imports: [CommonModule, RouterLink, MediaRow, ContinueRow, PlaybackRow, Spinner, ButtonModule, TagModule, MessageModule],
   templateUrl: './home.html',
   styleUrl: './home.scss',
 })
 export class Home implements OnInit {
   private tmdb = inject(TmdbService);
   private api = inject(Api);
+  /** « Continuer la lecture » dépend du streaming (Prowlarr / AllDebrid). */
+  readonly streamingEnabled = inject(SettingsState).torrentsEnabled;
 
   data = signal<HomeData | null>(null);
   loading = signal(true);

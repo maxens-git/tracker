@@ -147,6 +147,9 @@ final class SearchViewModel {
             return
         }
 
+        // Chargement signalé dès la frappe, pas après le délai : sinon la vue
+        // affichait « Aucun résultat » pendant 300 ms avant le spinner.
+        isLoading = true
         searchTask = Task {
             try? await Task.sleep(for: .milliseconds(300))
             guard !Task.isCancelled else { return }
@@ -155,10 +158,11 @@ final class SearchViewModel {
     }
 
     private func performSearch(_ text: String) async {
-        isLoading = true
         errorMessage = nil
         do {
             let fetched = try await tmdb.searchMulti(text, pages: pagesPerSearch)
+            // Une recherche remplacée ne touche plus à l'état (ni `isLoading`,
+            // que la suivante vient de passer à vrai).
             guard !Task.isCancelled else { return }
             // On ne garde que films et séries (pas les personnes).
             let media = fetched.filter {
@@ -171,7 +175,9 @@ final class SearchViewModel {
             // La recherche a abouti : on l'ajoute à l'historique récent.
             if !allResults.isEmpty { history.record(text) }
             seenKeys = await api.seenStateKeys(for: allResults)
+            guard !Task.isCancelled else { return }
         } catch {
+            guard !Task.isCancelled else { return }
             if !error.isCancellation { errorMessage = error.localizedDescription }
         }
         isLoading = false

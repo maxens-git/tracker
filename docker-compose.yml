@@ -10,4 +10,8 @@ services:
       ConnectionStrings__DefaultConnection: ${CONNECTIONSTRINGS__DEFAULTCONNECTION}
       JustWatch__EnableImport: ${JUSTWATCH__ENABLEIMPORT:-false}
       TMDB__ApiKey: ${TMDB_API_KEY:-}
+    # Encodage Intel Quick Sync (optionnel) : décommenter pour donner l'iGPU au conteneur, puis choisir
+    # « Intel Quick Sync » dans Réglages → Lecture web. Sans ça, le transcodage se fait sur le processeur.
+    # devices:
+    #   - /dev/dri:/dev/dri
     restart: unless-stopped

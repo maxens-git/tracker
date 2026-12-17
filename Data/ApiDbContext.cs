@@ -22,6 +22,7 @@ public class ApiDbContext : DbContext
     public DbSet<SystemLogEntry> SystemLogEntries { get; set; } = null!;
     public DbSet<TorrentBookmark> TorrentBookmarks { get; set; } = null!;
     public DbSet<FavoriteTheater> FavoriteTheaters { get; set; } = null!;
+    public DbSet<PlaybackProgress> PlaybackProgress { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -97,5 +98,12 @@ public class ApiDbContext : DbContext
         modelBuilder.Entity<FavoriteTheater>()
             .HasIndex(f => f.Code)
             .IsUnique();
+
+        modelBuilder.Entity<PlaybackProgress>()
+            .HasIndex(p => new { p.TmdbId, p.MediaType, p.SeasonNumber, p.EpisodeNumber })
+            .IsUnique();
+
+        modelBuilder.Entity<PlaybackProgress>()
+            .HasIndex(p => p.UpdatedAt);
     }
 }

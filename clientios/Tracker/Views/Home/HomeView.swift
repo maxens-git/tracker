@@ -2,16 +2,23 @@
 //  HomeView.swift
 //  Tracker
 //
-//  Accueil : une carte « à la une » puis des rangées horizontales, sous un
-//  grand titre de navigation standard — la structure des écrans de découverte
-//  d'iOS (App Store, TV, Musique).
+//  Accueil façon app TV : un carrousel « à la une » bord à bord qui monte
+//  sous la barre de navigation, puis des étagères horizontales. Le titre de
+//  barre n'apparaît qu'une fois le carrousel défilé.
 //
 
 import SwiftUI
 
 struct HomeView: View {
+    /// Nombre de pages du carrousel à la une.
+    private static let featuredCount = 6
+
     @State private var viewModel = HomeViewModel()
+    @State private var showsBarTitle = false
     @AppStorage(AppStorageKeys.hideSeenItems) private var hideSeenItems = false
+    /// « Continuer la lecture » dépend du streaming (Prowlarr / AllDebrid).
+    @AppStorage(AppStorageKeys.torrentsEnabled) private var torrentsEnabled = true
+    @State private var playbackShelf = PlaybackShelfModel()
 
     var body: some View {
         ScrollView {
@@ -23,36 +30,62 @@ struct HomeView: View {
                 let popularMovies = visible(viewModel.popularMovies)
                 let popularShows = visible(viewModel.popularShows)
 
+                let featured = Array(trending.prefix(Self.featuredCount))
+
                 VStack(alignment: .leading, spacing: 28) {
-                    if let featured = trending.first {
-                        HeroView(item: featured)
-                            .padding(.horizontal)
+                    if !featured.isEmpty {
+                        HeroCarousel(items: featured)
                     }
-                    if !viewModel.continueWatching.isEmpty {
-                        ContinueShelf(items: viewModel.continueWatching)
+                    VStack(alignment: .leading, spacing: 28) {
+                        if torrentsEnabled && !playbackShelf.items.isEmpty {
+                            PlaybackShelf(model: playbackShelf)
+                        }
+                        if !viewModel.continueWatching.isEmpty {
+                            ContinueShelf(items: viewModel.continueWatching)
+                        }
+                        if trending.count > featured.count {
+                            MediaShelf(title: "Tendances", items: Array(trending.dropFirst(featured.count)),
+                                       seenKeys: viewModel.seenKeys, source: "Tendances")
+                        }
+                        if !popularMovies.isEmpty {
+                            MediaShelf(title: "Films populaires", items: popularMovies,
+                                       seenKeys: viewModel.seenKeys, source: "Films populaires")
+                        }
+                        if !popularShows.isEmpty {
+                            MediaShelf(title: "Séries populaires", items: popularShows,
+                                       seenKeys: viewModel.seenKeys, source: "Séries populaires")
+                        }
                     }
-                    if !trending.isEmpty {
-                        MediaShelf(title: "Tendances", items: trending,
-                                   seenKeys: viewModel.seenKeys, source: "Tendances")
-                    }
-                    if !popularMovies.isEmpty {
-                        MediaShelf(title: "Films populaires", items: popularMovies,
-                                   seenKeys: viewModel.seenKeys, source: "Films populaires")
-                    }
-                    if !popularShows.isEmpty {
-                        MediaShelf(title: "Séries populaires", items: popularShows,
-                                   seenKeys: viewModel.seenKeys, source: "Séries populaires")
-                    }
+                    .contentColumn()
                 }
-                .padding(.top, 8)
                 .padding(.bottom, 24)
-                .contentColumn()
             }
         }
+        // Le carrousel monte jusqu'au bord de l'écran, sous la barre.
+        .ignoresSafeArea(edges: .top)
         .background(Color.appBackground)
-        .navigationTitle("Découvrir")
+        .navigationTitle(showsBarTitle ? "Découvrir" : "")
+        .navigationBarTitleDisplayMode(.inline)
+        .onScrollGeometryChange(for: Bool.self) { geometry in
+            geometry.contentOffset.y + geometry.contentInsets.top > geometry.containerSize.width * 0.9
+        } action: { _, shouldShow in
+            withAnimation(.easeInOut(duration: 0.2)) { showsBarTitle = shouldShow }
+        }
+        // Tant que l'image est sous la barre : ni voile de bord de défilement
+        // (il la blanchit en mode clair), ni texte sombre dans la barre d'état.
+        .scrollEdgeEffectHidden(!showsBarTitle, for: .top)
+        .toolbarColorScheme(showsBarTitle ? nil : .dark, for: .navigationBar)
         .task { await viewModel.load() }
-        .refreshable { await viewModel.reload() }
+        .task(id: torrentsEnabled) { if torrentsEnabled { await playbackShelf.load() } }
+        // Une lecture terminée sort de « Continuer la lecture », une nouvelle y entre.
+        .onChange(of: PlaybackLauncher.shared.closeRevision) {
+            Task { await playbackShelf.load() }
+        }
+        .refreshable {
+            async let shelf: Void = playbackShelf.load()
+            await viewModel.reload()
+            await shelf
+        }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
@@ -88,13 +121,13 @@ struct HomeView: View {
     }
 }
 
-/// Rangée « Reprendre » : séries commencées, en cartes paysage.
+/// Rangée « Séries en cours » : séries commencées, en cartes paysage.
 private struct ContinueShelf: View {
     let items: [ContinueWatchingItem]
     @Environment(\.zoomNamespace) private var zoomNamespace
 
     var body: some View {
-        Shelf("Reprendre") {
+        Shelf("Séries en cours") {
             ForEach(items) { item in
                 let route = MediaRoute(tmdbId: item.id, type: .tv, source: "continue")
                 NavigationLink(value: route) {
@@ -114,10 +147,9 @@ private struct ContinueShelf: View {
 private struct HomeLoadingView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 30) {
-            RoundedRectangle(cornerRadius: AppRadius.large, style: .continuous)
+            Rectangle()
                 .fill(Color.appPlaceholder)
-                .aspectRatio(4.0 / 3.0, contentMode: .fit)
-                .padding(.horizontal)
+                .aspectRatio(1 / 1.12, contentMode: .fit)
 
             ForEach(0..<3, id: \.self) { section in
                 VStack(alignment: .leading, spacing: 12) {
@@ -127,16 +159,9 @@ private struct HomeLoadingView: View {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 14) {
                             ForEach(0..<3, id: \.self) { _ in
-                                VStack(alignment: .leading, spacing: 7) {
-                                    RoundedRectangle(cornerRadius: AppRadius.small, style: .continuous)
-                                        .fill(Color.appPlaceholder)
-                                        .frame(width: 132, height: 198)
-                                        .clipShape(
-                                            RoundedRectangle(cornerRadius: AppRadius.small, style: .continuous)
-                                        )
-                                    skeletonLine(width: 104, height: 11)
-                                    skeletonLine(width: 48, height: 9)
-                                }
+                                RoundedRectangle(cornerRadius: AppRadius.small, style: .continuous)
+                                    .fill(Color.appPlaceholder)
+                                    .frame(width: 132, height: 198)
                             }
                         }
                         .padding(.horizontal)
@@ -146,7 +171,6 @@ private struct HomeLoadingView: View {
                 }
             }
         }
-        .padding(.top, 8)
         .padding(.bottom, 24)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Chargement des recommandations")

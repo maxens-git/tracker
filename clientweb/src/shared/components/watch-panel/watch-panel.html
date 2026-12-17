@@ -1,0 +1,143 @@
+<section class="watch-panel">
+  <div class="head">
+    <h2 class="section-title">Regarder</h2>
+    <a class="prefs" routerLink="/settings" aria-label="Préférences de lecture en un clic (réglages)">
+      <i class="pi pi-sliders-h" aria-hidden="true"></i>
+      <span>{{ preferences() || 'Aucune préférence' }}</span>
+    </a>
+  </div>
+
+  <div class="primary">
+    @if (resumable; as p) {
+      <div class="resume">
+        <div class="resume-buttons">
+          <button pButton type="button" icon="pi pi-play"
+            [label]="'Reprendre' + (isEpisode ? ' ' + episodeLabel : '') + ' · ' + formatTimecode(p.positionSeconds)"
+            (click)="resume()"></button>
+          <button pButton type="button" outlined severity="secondary" icon="pi pi-replay" label="Depuis le début"
+            (click)="resume(true)"></button>
+        </div>
+        <div class="resume-progress" [attr.aria-label]="'Regardé à ' + resumePercent(p).toFixed(0) + ' %'">
+          <span [style.width.%]="resumePercent(p)"></span>
+        </div>
+        <span class="resume-meta">
+          {{ formatTimecode(p.positionSeconds) }} / {{ formatTimecode(p.durationSeconds) }}
+        </span>
+      </div>
+    } @else {
+      <button pButton type="button" icon="pi pi-play" size="large"
+        [label]="isEpisode ? 'Lecture · ' + episodeLabel + (target.episodeName ? ' · ' + target.episodeName : '') : 'Lecture'"
+        (click)="play()"></button>
+    }
+
+    <button pButton type="button" text severity="secondary"
+      [icon]="sourcesOpen() ? 'pi pi-chevron-up' : 'pi pi-chevron-down'" iconPos="right"
+      [label]="'Autres sources' + (searched() && !searching() ? ' (' + results().length + ')' : '')"
+      [attr.aria-expanded]="sourcesOpen()"
+      (click)="toggleSources()"></button>
+  </div>
+
+  @if (sourcesOpen()) {
+    <div class="sources">
+      <form class="search-row" (ngSubmit)="search()">
+        <input pInputText name="query" [(ngModel)]="query" placeholder="Rechercher une source…" />
+        <button pButton type="submit" icon="pi pi-search" [loading]="searching()" aria-label="Chercher"></button>
+        @if (isEpisode) {
+          <button pButton type="button" outlined severity="secondary" label="Saison complète"
+            [disabled]="searching()" (click)="searchSeasonPack()"></button>
+        }
+      </form>
+
+      @if (resolutions().length > 1 || languages().length > 1) {
+        <div class="filters" role="group" aria-label="Filtres">
+          @for (res of resolutions(); track res) {
+            <button type="button" class="chip" [class.active]="resolutionFilter() === res"
+              [attr.aria-pressed]="resolutionFilter() === res" (click)="toggleFilter('resolution', res)">{{ res }}</button>
+          }
+          @if (resolutions().length && languages().length) { <span class="sep"></span> }
+          @for (lang of languages(); track lang) {
+            <button type="button" class="chip" [class.active]="languageFilter() === lang"
+              [attr.aria-pressed]="languageFilter() === lang" (click)="toggleFilter('language', lang)">{{ lang }}</button>
+          }
+        </div>
+      }
+
+      @if (searching()) {
+        <p class="hint">Recherche des sources…</p>
+      } @else if (searched() && filtered().length === 0) {
+        <p class="hint">Aucune source{{ results().length ? ' pour ces filtres' : '' }}.</p>
+      } @else {
+        <ul class="rows">
+          @for (r of filtered(); track r.magnetUrl) {
+            @let open = expanded()?.magnet === r.magnetUrl;
+            <li class="row" [class.open]="open">
+              <div class="row-main">
+                <div class="row-copy">
+                  @if (r.release) { <app-release-tags [release]="r.release" /> }
+                  <span class="row-meta">{{ formatSize(r.size) }} · {{ r.seeders }} seeders · {{ r.indexer }}</span>
+                  <span class="row-title">{{ breakable(r.title) }}</span>
+                </div>
+                <div class="row-actions">
+                  <button pButton type="button" text rounded severity="secondary" icon="pi pi-link"
+                    (click)="copyMagnet(r)" aria-label="Copier le lien magnet"></button>
+                  <button pButton type="button" rounded [outlined]="!open"
+                    [icon]="open ? 'pi pi-chevron-up' : 'pi pi-download'"
+                    [loading]="debriding() === r.magnetUrl" [disabled]="!!debriding() && debriding() !== r.magnetUrl"
+                    (click)="toggleDownload(r)"
+                    [attr.aria-label]="(open ? 'Replier ' : 'Télécharger ') + r.title" [attr.aria-expanded]="open"></button>
+                  <button pButton type="button" rounded icon="pi pi-play"
+                    (click)="playSource(r)" [attr.aria-label]="'Lire ' + r.title"></button>
+                </div>
+              </div>
+
+              @if (open && expanded(); as source) {
+                <div class="files">
+                  <div class="files-head">
+                    @if (hasUnresolved()) {
+                      <button pButton type="button" outlined size="small" icon="pi pi-link"
+                        [label]="resolvingAll() ? 'Liens ' + resolvedCount() + '/' + source.files.length : 'Obtenir tous les liens'"
+                        [loading]="resolvingAll()" [disabled]="!!unlockingLink() && !resolvingAll()"
+                        (click)="unlockAll()"></button>
+                    }
+                    @if (resolvedCount() > 0) {
+                      <button pButton type="button" outlined severity="secondary" size="small" icon="pi pi-copy"
+                        label="Copier les liens" (click)="copyAllLinks()"></button>
+                    }
+                  </div>
+                  <ul class="file-list">
+                    @for (f of source.files; track f.link) {
+                      @let direct = resolvedLink(f);
+                      <li class="file">
+                        <span class="file-name">{{ breakable(f.filename) }}</span>
+                        <span class="file-size">{{ formatSize(f.size) }}</span>
+                        <div class="row-actions">
+                          @if (isVideo(f)) {
+                            <button pButton type="button" text rounded size="small" icon="pi pi-play"
+                              (click)="playFile(f)" [attr.aria-label]="'Lire ' + f.filename"></button>
+                          }
+                          @if (direct) {
+                            <a pButton rounded size="small" icon="pi pi-download" [href]="direct" target="_blank"
+                              rel="noopener" [attr.aria-label]="'Télécharger ' + f.filename"></a>
+                            <button pButton type="button" text rounded severity="secondary" size="small" icon="pi pi-copy"
+                              (click)="copyLink(direct)" aria-label="Copier le lien"></button>
+                          } @else {
+                            <button pButton type="button" outlined rounded size="small" icon="pi pi-link" label="Lien"
+                              [loading]="unlockingLink() === f.link" [disabled]="!!unlockingLink()"
+                              (click)="unlock(f)"></button>
+                          }
+                        </div>
+                      </li>
+                    }
+                  </ul>
+                </div>
+              }
+            </li>
+          }
+        </ul>
+        @if (results().length) {
+          <p class="hint">Lecture et téléchargement immédiats uniquement pour les torrents déjà en cache AllDebrid.</p>
+        }
+      }
+    </div>
+  }
+</section>

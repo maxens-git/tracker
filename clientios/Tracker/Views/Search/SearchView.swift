@@ -2,9 +2,9 @@
 //  SearchView.swift
 //  Tracker
 //
-//  Recherche : une `List` standard (comme l'App Store ou Musique) — filtre de
-//  type en contrôle segmenté, résultats en lignes avec chevron, recherches
-//  récentes supprimables par balayage, tri et genres dans le menu de la barre.
+//  Recherche, dans l'esprit de l'app TV : résultats en grille d'affiches,
+//  filtre de type en contrôle segmenté, recherches récentes en liste
+//  supprimable par balayage, tri et genres dans le menu de la barre.
 //
 
 import SwiftUI
@@ -20,16 +20,19 @@ struct SearchView: View {
     }
 
     var body: some View {
-        List {
-            if !viewModel.allResults.isEmpty {
-                typePicker
-                resultsSection
-            } else if viewModel.query.trimmingCharacters(in: .whitespaces).isEmpty,
-                      !viewModel.history.entries.isEmpty {
-                recentSection
+        Group {
+            if viewModel.allResults.isEmpty {
+                List {
+                    if viewModel.query.trimmingCharacters(in: .whitespaces).isEmpty,
+                       !viewModel.history.entries.isEmpty {
+                        recentSection
+                    }
+                }
+                .listStyle(.plain)
+            } else {
+                resultsGrid
             }
         }
-        .listStyle(.plain)
         .navigationTitle("Recherche")
         .errorToast($viewModel.errorMessage)
         .searchable(
@@ -84,48 +87,34 @@ struct SearchView: View {
             Text("Séries (\(viewModel.showCount))").tag(MediaType?.some(.tv))
         }
         .pickerStyle(.segmented)
-        .listRowSeparator(.hidden)
-        .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+        .padding(.horizontal)
+        .contentColumn()
     }
 
-    private var resultsSection: some View {
-        Section {
-            ForEach(viewModel.results) { item in
-                let route = MediaRoute(tmdbId: item.id, type: item.mediaType, source: "search")
-                NavigationLink(value: route) {
-                    resultRow(item)
-                        .zoomSource(route, in: zoomNamespace)
+    /// Résultats en grille d'affiches, comme la recherche de l'app TV :
+    /// l'affiche d'abord, titre et année discrets dessous, coche « vu » posée
+    /// dessus. Le titre reste utile ici (affiches manquantes, homonymes).
+    private var resultsGrid: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                typePicker
+                MediaGrid {
+                    ForEach(viewModel.results) { item in
+                        let route = MediaRoute(tmdbId: item.id, type: item.mediaType, source: "search")
+                        NavigationLink(value: route) {
+                            MediaCard(posterPath: item.posterPath,
+                                      title: item.displayTitle,
+                                      subtitle: [item.mediaType.label, item.year].compactMap { $0 }.joined(separator: " · "),
+                                      seen: viewModel.isSeen(item))
+                                .zoomSource(route, in: zoomNamespace)
+                        }
+                        .buttonStyle(.pressableCard)
+                    }
                 }
             }
-        } header: {
-            Text("\(viewModel.results.count) résultat\(viewModel.results.count > 1 ? "s" : "")")
+            .padding(.vertical, 8)
         }
-    }
-
-    private func resultRow(_ item: TMDBSearchResult) -> some View {
-        HStack(spacing: 12) {
-            PosterImage(path: item.posterPath, size: "w185")
-                .frame(width: 44, height: 66)
-
-            VStack(alignment: .leading, spacing: 2) {
-                Text(item.displayTitle)
-                    .font(.body)
-                    .foregroundStyle(.primary)
-                    .lineLimit(2)
-                Text([item.mediaType.label, item.year].compactMap { $0 }.joined(separator: " · "))
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-            }
-
-            Spacer(minLength: 0)
-
-            if viewModel.isSeen(item) {
-                Image(systemName: "checkmark.circle.fill")
-                    .foregroundStyle(Color.appGreen)
-                    .accessibilityLabel("Déjà vu")
-            }
-        }
-        .padding(.vertical, 4)
+        .scrollDismissesKeyboard(.immediately)
     }
 
     /// Recherches récentes : lignes supprimables par balayage, comme Safari.
@@ -157,7 +146,9 @@ struct SearchView: View {
     @ViewBuilder
     private var emptyState: some View {
         let trimmed = viewModel.query.trimmingCharacters(in: .whitespaces)
-        if viewModel.isLoading {
+        if viewModel.isLoading && viewModel.allResults.isEmpty {
+            // Pendant le délai de frappe comme pendant la requête : jamais
+            // « Aucun résultat » avant que la recherche ait réellement répondu.
             ProgressView()
         } else if !viewModel.allResults.isEmpty && viewModel.results.isEmpty {
             // Des résultats existent mais les filtres genre ne laissent rien passer.

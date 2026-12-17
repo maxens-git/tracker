@@ -16,8 +16,10 @@ spectacle.
 
 ## Références
 
-- **App TV d'Apple** : les étagères d'affiches horizontales, la fiche à image
-  large qui s'étire, le sélecteur de saison en menu, la liste d'épisodes à
+- **App TV d'Apple** : le carrousel « à la une » bord à bord sous la barre,
+  les étagères d'affiches seules (sans titre dessous), la fiche dont la grande
+  image porte le titre et s'étire au-dessus d'un bandeau noir qui porte les
+  actions, le sélecteur de saison en menu, la liste d'épisodes à
   photogramme.
 - **Things** : la densité des listes (pas de cartes là où une ligne suffit) et la
   case à cocher nette, immédiate, sans célébration.
@@ -47,7 +49,7 @@ spectacle.
 - Densité moyenne à haute (Things) : `List`/`Form` pour tout ce qui est liste ;
   cartes seulement pour les vignettes d'affiches et de photogrammes.
 - Rayons : `AppRadius.small` 8 (affiches) · `medium` 12 (groupes, photogrammes) ·
-  `large` 20 (carte à la une). Imbriqué = rayon parent − marge.
+  `large` 20 (grandes surfaces encastrées). Imbriqué = rayon parent − marge.
 - Marges système (`.padding()`, `.contentMargins`), grille de 4 pt sinon.
 - Pas d'ombres portées sur le contenu : un filet `appStroke` suffit à détacher
   une affiche.
@@ -56,7 +58,7 @@ spectacle.
 
 Le titre d'un film ou d'une série s'écrit en New York, comme un générique :
 - titre de la **fiche** (`DetailHeader`) ;
-- titre de la **carte à la une** de l'accueil (`HeroView`).
+- titre des pages du **carrousel à la une** de l'accueil (`HeroCarousel`).
 
 Nulle part ailleurs : pas sur les vignettes, les listes, la navigation ni les
 réglages.

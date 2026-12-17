@@ -15,6 +15,7 @@ struct SeasonsSection: View {
 
     /// Épisode dont le synopsis est déplié (un seul à la fois).
     @State private var expandedEpisodeId: Int?
+    @AppStorage(AppStorageKeys.torrentsEnabled) private var torrentsEnabled = true
 
     private var currentSeason: TMDBSeasonSummary? {
         guard let number = viewModel.expandedSeason else { return nil }
@@ -81,6 +82,9 @@ struct SeasonsSection: View {
                         isSeen: viewModel.isEpisodeSeen(season: season, episode: number),
                         watchCount: viewModel.episodeWatchCount(season: season, episode: number),
                         isExpanded: expandedEpisodeId == episode.id,
+                        canStream: torrentsEnabled,
+                        playbackFraction: viewModel.episodeProgress(season: season, episode: number)
+                            .flatMap { $0.isResumable ? $0.fraction : nil } ?? 0,
                         expandedEpisodeId: $expandedEpisodeId,
                         watchHistoryTarget: $watchHistoryTarget)
                     // Filet calé sous le texte, comme les séparateurs de liste.

@@ -2,8 +2,8 @@
 //  MediaDetailView.swift
 //  Tracker
 //
-//  Fiche d'un film / d'une série : image large en tête, titre et métadonnées
-//  en typographie système, actions en boutons standards, puis des sections de
+//  Fiche d'un film / d'une série, façon app TV : grande image bord à bord
+//  portant le titre et les métadonnées, actions en boutons standards, puis des sections de
 //  contenu (synopsis, saisons, distribution…).
 //
 //  La vue ne fait que composer : chaque section est un `View` distinct qui
@@ -25,8 +25,8 @@ struct MediaDetailView: View {
     @State private var showsBarTitle = false
     /// Média ou épisode dont la feuille d'historique des visionnages est ouverte.
     @State private var watchHistoryTarget: WatchHistoryTarget?
-    /// Namespace local de la transition zoom affiche → plein écran.
-    @Namespace private var posterNamespace
+    /// Le streaming dépend de Prowlarr / AllDebrid : masqué si les torrents sont désactivés.
+    @AppStorage(AppStorageKeys.torrentsEnabled) private var torrentsEnabled = true
 
     init(tmdbId: Int, type: MediaType) {
         _viewModel = State(initialValue: MediaDetailViewModel(tmdbId: tmdbId, type: type))
@@ -35,25 +35,35 @@ struct MediaDetailView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
-                DetailHeader(
-                    title: viewModel.title,
-                    posterPath: viewModel.posterPath,
-                    backdropPath: viewModel.backdropPath,
-                    rating: viewModel.rating,
-                    typeLabel: viewModel.type.label,
-                    releaseDate: viewModel.releaseDateDisplay,
-                    status: viewModel.showStatusLabel,
-                    posterNamespace: posterNamespace,
-                    showingPoster: $showingPoster)
+                // Bandeau sombre de tête, comme l'app TV : l'image, son titre,
+                // puis les actions sur le noir où le voile se termine — dans
+                // les deux thèmes, le reste de la page suit le thème système.
+                VStack(spacing: 0) {
+                    DetailHeader(
+                        title: viewModel.title,
+                        backdropPath: viewModel.backdropPath,
+                        posterPath: viewModel.posterPath,
+                        rating: viewModel.rating,
+                        typeLabel: viewModel.type.label,
+                        releaseDate: viewModel.releaseDateDisplay,
+                        status: viewModel.showStatusLabel,
+                        genres: viewModel.genres.map(\.name))
 
-                DetailActions(viewModel: viewModel, watchHistoryTarget: $watchHistoryTarget)
+                    DetailActions(viewModel: viewModel, watchHistoryTarget: $watchHistoryTarget)
+                        .frame(maxWidth: AppLayout.readableMaxWidth)
+                        .padding(.top, 4)
+                        .padding(.bottom, 24)
+                        .frame(maxWidth: .infinity)
+                        .background(Color.black)
+                        .environment(\.colorScheme, .dark)
+                }
 
+                if torrentsEnabled, let target = viewModel.watchTarget {
+                    WatchSection(target: target, progress: viewModel.watchProgress, launcher: viewModel.launcher)
+                }
                 if !viewModel.externalRatings.isEmpty || viewModel.isLoadingRatings {
                     RatingsRow(ratings: viewModel.externalRatings,
                                isLoading: viewModel.isLoadingRatings) { safariPage = SafariPage(url: $0) }
-                }
-                if !viewModel.genres.isEmpty {
-                    GenresRow(genres: viewModel.genres)
                 }
                 if let overview = viewModel.overview, !overview.isEmpty {
                     SynopsisSection(overview: overview)
@@ -105,6 +115,10 @@ struct MediaDetailView: View {
         } action: { _, shouldShow in
             withAnimation(.easeInOut(duration: 0.2)) { showsBarTitle = shouldShow }
         }
+        // Tant que l'image est sous la barre : ni voile de bord de défilement
+        // (il la blanchit en mode clair), ni texte sombre dans la barre d'état.
+        .scrollEdgeEffectHidden(!showsBarTitle, for: .top)
+        .toolbarColorScheme(showsBarTitle ? nil : .dark, for: .navigationBar)
         .errorToast($viewModel.errorMessage)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -128,6 +142,13 @@ struct MediaDetailView: View {
             }
         }
         .task { await viewModel.load() }
+        // Le lecteur global demande l'épisode suivant à la fiche affichée, et lui
+        // renvoie chaque position enregistrée (barres de progression, état « vu »).
+        .onAppear { viewModel.attachToPlayer() }
+        .onDisappear { viewModel.detachFromPlayer() }
+        .onChange(of: viewModel.launcher.saveRevision) {
+            Task { await viewModel.applyLatestPlaybackSave() }
+        }
         .refreshable { await viewModel.load(forceRefresh: true) }
         .sheet(item: $watchHistoryTarget) { target in
             WatchHistorySheet(target: target) { count in
@@ -139,8 +160,6 @@ struct MediaDetailView: View {
         }
         .fullScreenCover(isPresented: $showingPoster) {
             PosterFullScreenView(posterPath: viewModel.posterPath)
-                // L'affiche plein écran s'ouvre en zoom depuis la vignette.
-                .navigationTransition(.zoom(sourceID: DetailHeader.posterTransitionID, in: posterNamespace))
         }
     }
 }

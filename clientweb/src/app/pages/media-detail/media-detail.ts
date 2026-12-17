@@ -8,7 +8,11 @@ import { forkJoin, of, switchMap, Observable, EMPTY, Subject, takeUntil } from '
 import { catchError, map } from 'rxjs/operators';
 import { TmdbService } from '../../../shared/services/tmdb.service';
 import { MdblistService, ExternalRating } from '../../../shared/services/mdblist.service';
-import { Api, MarkShowSeenPayload, MarkSeasonSeenPayload, withUserStates } from '../../../shared/services/api';
+import { Api, MarkShowSeenPayload, MarkSeasonSeenPayload, PlaybackProgress, SavePlaybackProgressResult, withUserStates } from '../../../shared/services/api';
+import { WatchPanel } from '../../../shared/components/watch-panel/watch-panel';
+import { PlayerService, StreamTarget } from '../../../shared/services/player';
+import { SettingsState } from '../../../shared/services/settings-state';
+import { formatTimecode, progressPercent } from '../../../shared/services/timecode';
 import { Spinner } from '../../../shared/components/spinner/spinner';
 import { PosterCard } from '../../../shared/components/poster-card/poster-card';
 import { WatchHistoryDialog, WatchCountChange } from '../../../shared/components/watch-history-dialog/watch-history-dialog';
@@ -62,7 +66,7 @@ interface MediaDetailData {
   selector: 'app-media-detail',
   standalone: true,
   imports: [
-    CommonModule, FormsModule, RouterLink, Spinner, PosterCard, WatchHistoryDialog, ButtonModule,
+    CommonModule, FormsModule, RouterLink, Spinner, PosterCard, WatchHistoryDialog, WatchPanel, ButtonModule,
     DialogModule, InputTextModule, TextareaModule, ImageModule, CardModule, CheckboxModule,
     SelectButtonModule, SelectModule,
     TagModule, ChipModule, AvatarModule, ProgressBarModule, DividerModule, MessageModule,
@@ -79,6 +83,7 @@ export class MediaDetail implements OnInit {
   private api = inject(Api);
   private location = inject(Location);
   private messages = inject(MessageService);
+  private settings = inject(SettingsState);
 
   loading = signal(true);
   error = signal<string | null>(null);
@@ -118,13 +123,63 @@ export class MediaDetail implements OnInit {
   watchDialogTarget = signal<{ season: number; episode: number } | null>(null);
   quickAddPending = signal(false);
 
+  // ── Streaming ──────────────────────────────────────────────────────────
+  /** Le streaming dépend de Prowlarr/AllDebrid : masqué si les torrents sont désactivés. */
+  readonly streamingEnabled = this.settings.torrentsEnabled;
+  /** Positions de lecture enregistrées (film : 0 ou 1 ligne ; série : une par épisode). */
+  playback = signal<PlaybackProgress[]>([]);
+  readonly formatTimecode = formatTimecode;
+  private player = inject(PlayerService);
+
+  /**
+   * Dernière lecture en cours (non terminée) : le film, ou l'épisode le plus récemment regardé.
+   * La liste du serveur est triée du plus récent au plus ancien.
+   */
+  resumeEntry = computed(() => {
+    const p = this.playback()[0];
+    return p && !p.completed && p.positionSeconds > 5 ? p : null;
+  });
+
+  /**
+   * Cible de la section « Regarder » : le film, ou pour une série l'épisode en cours de
+   * lecture, à défaut le premier épisode pas encore vu.
+   */
+  watchTarget = computed<StreamTarget | null>(() => {
+    if (this.loading() || this.error()) return null;
+    if (this.isMovie) return this.movie() ? this.mediaTarget() : null;
+    if (!this.show()) return null;
+    const resume = this.resumeEntry();
+    if (resume?.seasonNumber != null && resume.episodeNumber != null) {
+      return this.episodeTarget(resume.seasonNumber, resume.episodeNumber);
+    }
+    const next = this.firstUnseenEpisode();
+    return next ? this.episodeTarget(next.season, next.episode) : null;
+  });
+
+  watchProgress = computed(() => {
+    const t = this.watchTarget();
+    return t ? this.progressFor(t.seasonNumber ?? null, t.episodeNumber ?? null) : null;
+  });
+
   ngOnInit() {
+    // Le lecteur demande l'épisode suivant à la fiche ouverte (seule à connaître les saisons).
+    const nextEpisode = (t: StreamTarget) => this.nextEpisodeAfter(t);
+    this.player.nextEpisode = nextEpisode;
+    this.destroyRef.onDestroy(() => {
+      if (this.player.nextEpisode === nextEpisode) this.player.nextEpisode = null;
+    });
+    this.player.saved$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(result => {
+      const p = result.progress;
+      if (p.tmdbId === this.userState().tmdbId && p.mediaType === this.mediaType()) this.onProgressSaved(result);
+    });
+
     this.route.paramMap.pipe(
       switchMap(params => {
         const type = this.route.snapshot.data['type'] as MediaType;
         const tmdbId = Number(params.get('tmdbId'));
         this.resetForNavigation(type, tmdbId);
         this.loadRatings(tmdbId, type);
+        this.loadPlayback(tmdbId, type);
         const request = type === 'movie' ? this.loadMovieData$(tmdbId) : this.loadShowData$(tmdbId);
         return request.pipe(catchError(() => {
           this.error.set('Impossible de charger les détails et votre état de visionnage.');
@@ -172,6 +227,7 @@ export class MediaDetail implements OnInit {
     this.userState.set({ tmdbId, seen: false, watchCount: 0, liked: false, listIds: [] });
     this.watchDialogOpen.set(false);
     this.watchDialogTarget.set(null);
+    this.playback.set([]);
   }
 
   /** Charge en parallèle les données d'un film. Seul `data` est bloquant, le reste est optionnel. */
@@ -201,6 +257,102 @@ export class MediaDetail implements OnInit {
 
   private loadRatings(tmdbId: number, type: MediaType) {
     this.currentRequest(this.mdblist.ratings(tmdbId, type)).subscribe(r => this.ratings.set(r));
+  }
+
+  /** Positions de lecture : optionnelles, jamais bloquantes pour la fiche. */
+  private loadPlayback(tmdbId: number, type: MediaType) {
+    this.currentRequest(this.api.playbackProgress(tmdbId, type).pipe(catchError(() => of([]))))
+      .subscribe(list => this.playback.set(list));
+  }
+
+  // ── Streaming ──────────────────────────────────────────────────────────
+
+  private progressFor(season: number | null, episode: number | null): PlaybackProgress | null {
+    return this.playback().find(p => (p.seasonNumber ?? null) === season && (p.episodeNumber ?? null) === episode) ?? null;
+  }
+
+  /** Part regardée d'un épisode en cours (0 si rien ou terminé). */
+  episodeProgressPercent(ep: TmdbEpisode): number {
+    const p = this.progressFor(ep.season_number, ep.episode_number);
+    return p && !p.completed ? progressPercent(p.positionSeconds, p.durationSeconds) : 0;
+  }
+
+  private mediaTarget(): StreamTarget {
+    return {
+      tmdbId: this.userState().tmdbId,
+      mediaType: this.mediaType(),
+      title: this.mediaTitle,
+      originalTitle: this.isMovie ? (this.movie()?.original_title ?? null) : (this.show()?.original_name ?? null),
+      year: this.year(this.isMovie ? this.movie()?.release_date : this.show()?.first_air_date) || null,
+      posterPath: this.currentPosterPath() ?? null,
+      runtime: this.isMovie ? (this.movie()?.runtime ?? null) : null,
+    };
+  }
+
+  private episodeTarget(season: number, episode: number): StreamTarget {
+    const ep = this.seasons().find(s => s.season_number === season)?.episodes.find(e => e.episode_number === episode);
+    return {
+      ...this.mediaTarget(),
+      seasonNumber: season,
+      episodeNumber: episode,
+      episodeName: ep?.name ?? null,
+      runtime: ep?.runtime ?? null,
+    };
+  }
+
+  /** Saisons réelles (hors spéciaux), dans l'ordre. */
+  private orderedSeasons() {
+    return this.seasons().filter(s => s.season_number > 0 && s.episode_count > 0)
+      .sort((a, b) => a.season_number - b.season_number);
+  }
+
+  /** Premier épisode pas encore vu ; le tout premier si la série a été vue en entier. */
+  private firstUnseenEpisode(): { season: number; episode: number } | null {
+    const seasons = this.orderedSeasons();
+    for (const s of seasons) {
+      for (let e = 1; e <= s.episode_count; e++) {
+        if (!this.episodesSeen().get(epKey(s.season_number, e))) return { season: s.season_number, episode: e };
+      }
+    }
+    return seasons.length ? { season: seasons[0].season_number, episode: 1 } : null;
+  }
+
+  /** Épisode suivant (même saison, sinon début de la suivante) ; null en fin de série. */
+  private nextEpisodeAfter(t: StreamTarget): StreamTarget | null {
+    if (this.isMovie || t.tmdbId !== this.userState().tmdbId || t.episodeNumber == null) return null;
+    const seasons = this.orderedSeasons();
+    const current = seasons.find(s => s.season_number === t.seasonNumber);
+    if (current && t.episodeNumber < current.episode_count) {
+      return this.episodeTarget(current.season_number, t.episodeNumber + 1);
+    }
+    const next = seasons.find(s => s.season_number > (t.seasonNumber ?? 0));
+    return next ? this.episodeTarget(next.season_number, 1) : null;
+  }
+
+  /** ▶ d'un épisode : reprise s'il est entamé, sinon lecture en un clic. */
+  playEpisode(ep: TmdbEpisode, event?: Event) {
+    event?.stopPropagation();
+    const target = this.episodeTarget(ep.season_number, ep.episode_number);
+    const progress = this.progressFor(ep.season_number, ep.episode_number);
+    if (progress && !progress.completed && progress.positionSeconds > 5) {
+      this.player.resume(target, progress);
+    } else {
+      this.player.autoPlay(target);
+    }
+  }
+
+  private onProgressSaved({ progress, markedSeen }: SavePlaybackProgressResult) {
+    this.playback.update(list => [progress, ...list.filter(p => p.id !== progress.id)]);
+    if (!markedSeen) return;
+
+    if (progress.seasonNumber != null && progress.episodeNumber != null) {
+      const key = epKey(progress.seasonNumber, progress.episodeNumber);
+      const previous = this.episodeWatchCounts().get(key) ?? 0;
+      this.patchEpisode(progress.seasonNumber, progress.episodeNumber, true);
+      this.patchEpisodeWatchCount(progress.seasonNumber, progress.episodeNumber, previous + 1);
+    } else {
+      this.patchUserState({ seen: true, watchCount: this.userState().watchCount + 1 });
+    }
   }
 
   private userState$(tmdbId: number): Observable<UserState[]> {

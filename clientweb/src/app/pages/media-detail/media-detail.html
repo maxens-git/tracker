@@ -38,12 +38,6 @@
         <div class="title-row">
           <h1>{{ mediaTitle }}</h1>
           <a pButton rounded text severity="secondary"
-            icon="pi pi-download"
-            routerLink="/torrents"
-            [queryParams]="{ q: mediaTitle }"
-            aria-label="Rechercher dans les torrents"
-          ></a>
-          <a pButton rounded text severity="secondary"
             icon="pi pi-external-link"
             [href]="imdbUrl()"
             target="_blank"
@@ -179,6 +173,10 @@
 
     <div class="detail-grid">
       <main class="detail-main">
+        @if (streamingEnabled() && watchTarget(); as target) {
+          <app-watch-panel class="content-section" [target]="target" [progress]="watchProgress()" />
+        }
+
         @if (overview(); as text) {
           <section class="content-section">
             <h2 class="section-title">Synopsis</h2>
@@ -287,6 +285,11 @@
                           } @else {
                             <i class="pi pi-video"></i>
                           }
+                          @if (episodeProgressPercent(ep); as pct) {
+                            <div class="ep-progress" [attr.aria-label]="'Regardé à ' + pct.toFixed(0) + ' %'">
+                              <span [style.width.%]="pct"></span>
+                            </div>
+                          }
                         </div>
 
                         <div class="ep-body">
@@ -299,6 +302,13 @@
                               }
                             </h4>
                             <div class="ep-controls">
+                              @if (streamingEnabled()) {
+                                <button pButton type="button" text rounded severity="secondary"
+                                  icon="pi pi-play"
+                                  (click)="playEpisode(ep, $event)"
+                                  [attr.aria-label]="'Regarder l\'épisode ' + ep.episode_number"
+                                ></button>
+                              }
                               @if (ep.seen) {
                                 <button pButton type="button" text rounded severity="secondary"
                                   icon="pi pi-history"

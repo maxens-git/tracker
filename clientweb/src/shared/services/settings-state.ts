@@ -15,6 +15,9 @@ export class SettingsState {
 
   /** Recherche & débridage activés (torrents accessibles). */
   readonly torrentsEnabled = signal(true);
+  /** Préférences de la lecture en un clic (null = aucune). */
+  readonly preferredQuality = signal<string | null>(null);
+  readonly preferredLanguage = signal<string | null>(null);
 
   private cached$?: Observable<Settings>;
   private latest?: Settings;
@@ -45,6 +48,8 @@ export class SettingsState {
 
   private applyToRuntime(settings: Settings) {
     this.torrentsEnabled.set(settings.torrentsEnabled);
+    this.preferredQuality.set(settings.preferredQuality ?? null);
+    this.preferredLanguage.set(settings.preferredLanguage ?? null);
     setTmdbConfig({
       apiKey: settings.tmdbApiKey,
       baseUrl: settings.tmdbBaseUrl,

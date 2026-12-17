@@ -209,13 +209,36 @@ private struct TorrentsSection: View {
             SecureField("Clé API Prowlarr", text: $viewModel.prowlarrApiKey)
             SecureField("Clé API AllDebrid", text: $viewModel.allDebridApiKey)
 
+            Picker("Qualité préférée", selection: $viewModel.preferredQuality) {
+                Text("Indifférent").tag("")
+                Text("2160p").tag("2160p")
+                Text("1080p").tag("1080p")
+                Text("720p").tag("720p")
+            }
+            Picker("Langue préférée", selection: $viewModel.preferredLanguage) {
+                Text("Indifférent").tag("")
+                Text("VF").tag("VF")
+                Text("MULTI").tag("MULTI")
+                Text("VOSTFR").tag("VOSTFR")
+            }
+            Picker("Audio préféré", selection: $viewModel.preferredAudioLanguage) {
+                Text("Automatique").tag("")
+                Text("Version originale").tag("original")
+                ForEach(TrackLanguage.all, id: \.code) { Text($0.name).tag($0.code) }
+            }
+            Picker("Sous-titres préférés", selection: $viewModel.preferredSubtitleLanguage) {
+                Text("Automatique").tag("")
+                Text("Désactivés").tag("off")
+                ForEach(TrackLanguage.all, id: \.code) { Text($0.name).tag($0.code) }
+            }
+
             SaveButton(isSaving: viewModel.isSaving) {
                 await viewModel.save(server: useDevServer)
             }
         } header: {
             Text("Recherche & débridage")
         } footer: {
-            Text("Rechercher des torrents via Prowlarr et récupérer un lien direct via AllDebrid. Désactivé, l’onglet Torrents est masqué.")
+            Text("Rechercher des torrents via Prowlarr et récupérer un lien direct via AllDebrid. Désactivé, l’onglet Torrents et la lecture sont masqués. La lecture en un clic choisit une source en cache AllDebrid en privilégiant la qualité et la langue préférées. À l’ouverture du lecteur, l’audio et les sous-titres préférés sont sélectionnés ; les sous-titres ne s’affichent que si l’audio est dans une autre langue (sinon seulement les forcés).")
         }
         .disabled(!canEdit)
     }

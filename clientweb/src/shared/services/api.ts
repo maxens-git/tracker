@@ -72,6 +72,25 @@ export interface Settings {
   tmdbLanguage?: string | null;
   updatedAt: string;
   iosLocalNotificationsEnabled?: boolean | null;
+  /** Lecture en un clic : qualité préférée (« 2160p » / « 1080p » / « 720p »), null = aucune. */
+  preferredQuality?: string | null;
+  /** Lecture en un clic : langue préférée (« VF » / « MULTI » / « VOSTFR »), null = aucune. */
+  preferredLanguage?: string | null;
+  /** Lecture web : encodeur du transcodage (« cpu » ou « vaapi » = iGPU Intel Quick Sync). */
+  transcodeHardware?: 'cpu' | 'vaapi' | null;
+  /** Lecture web : définition maximale d'une vidéo transcodée. */
+  transcodeMaxResolution?: '1080p' | '2160p' | null;
+  /** Lecteur : langue audio choisie à l'ouverture (code ISO 639-1 ou « original »), null = automatique. */
+  preferredAudioLanguage?: string | null;
+  /** Lecteur : langue des sous-titres (code ISO 639-1 ou « off »), null = automatique. */
+  preferredSubtitleLanguage?: string | null;
+}
+
+/** Disponibilité de l'encodage matériel Intel sur le serveur. */
+export interface TranscodeHardware {
+  vaapiAvailable: boolean;
+  device: string;
+  reason: string | null;
 }
 
 export type WebSettingsUpdate = Omit<Settings, 'updatedAt' | 'iosLocalNotificationsEnabled'>;
@@ -100,6 +119,17 @@ export interface TorrentResult {
   magnetUrl: string;
   category: string | null;
   publishDate: string | null;
+  /** Infos extraites du nom de release (résultats de recherche uniquement). */
+  release?: ReleaseInfo | null;
+}
+
+export interface ReleaseInfo {
+  resolution: string | null;
+  hdr: boolean;
+  codec: string | null;
+  language: string | null;
+  source: string | null;
+  seasonPack: boolean;
 }
 
 export interface TorrentBookmark extends TorrentResult {
@@ -119,6 +149,141 @@ export interface DebridResult {
 
 export interface UnlockResult {
   directLink: string;
+}
+
+// ── Streaming & reprise de lecture ───────────────────────────────────────
+export interface PlaybackProgress {
+  id: number;
+  tmdbId: number;
+  mediaType: 'movie' | 'tv';
+  seasonNumber: number | null;
+  episodeNumber: number | null;
+  positionSeconds: number;
+  durationSeconds: number;
+  magnet: string;
+  fileName: string;
+  title: string | null;
+  posterPath: string | null;
+  completed: boolean;
+  updatedAt: string;
+}
+
+export interface SavePlaybackProgressPayload {
+  tmdbId: number;
+  mediaType: 'movie' | 'tv';
+  seasonNumber?: number | null;
+  episodeNumber?: number | null;
+  positionSeconds: number;
+  durationSeconds: number;
+  magnet: string;
+  fileName: string;
+  title?: string | null;
+  posterPath?: string | null;
+  runtime?: number | null;
+}
+
+export interface SavePlaybackProgressResult {
+  progress: PlaybackProgress;
+  markedSeen: boolean;
+}
+
+export interface StreamResolveRequest {
+  magnet: string;
+  fileName?: string | null;
+  seasonNumber?: number | null;
+  episodeNumber?: number | null;
+}
+
+export interface AutoPlayRequest {
+  tmdbId: number;
+  mediaType: 'movie' | 'tv';
+  title: string;
+  originalTitle?: string | null;
+  year?: string | null;
+  seasonNumber?: number | null;
+  episodeNumber?: number | null;
+}
+
+export interface AutoPlayResult {
+  magnet: string;
+  releaseTitle: string;
+  release: ReleaseInfo;
+  stream: StreamResolveResult;
+}
+
+export interface StreamResolveResult {
+  directLink: string;
+  fileName: string;
+  size: number;
+  videoFiles: DebridFile[];
+  /** Identifiant de lecture web via le serveur (ffmpeg) ; absent si le serveur ne le propose pas. */
+  streamId?: string | null;
+}
+
+/** Analyse d'un fichier pour la lecture web (pistes indexées par rang dans leur type). */
+export interface StreamInfo {
+  streamId: string;
+  duration: number;
+  videoCodec: string;
+  width: number;
+  height: number;
+  hdr: boolean;
+  videoTranscoded: boolean;
+  audioTracks: StreamAudioTrack[];
+  subtitleTracks: StreamSubtitleTrack[];
+  defaultAudio: number | null;
+  defaultSubtitle: number | null;
+  /** Débit moyen du fichier source (bits/s), 0 si inconnu. */
+  bitrate: number;
+  container: string | null;
+  frameRate: number;
+  /** « yuv420p10le » = 10 bits. */
+  pixelFormat: string | null;
+  /** Taille de l'image envoyée au navigateur (réduite en cas de transcodage 4K). */
+  outputWidth: number;
+  outputHeight: number;
+  /** Traitement de la vidéo : copiée, transcodée par le processeur ou par l'iGPU Intel. */
+  encoder: 'copy' | 'cpu' | 'vaapi';
+}
+
+/** État en direct de la conversion côté serveur. */
+export interface StreamStats {
+  running: boolean;
+  videoCopy: boolean;
+  bytesSent: number;
+  elapsedSeconds: number;
+  /** Durée de vidéo produite par seconde (1 = temps réel). */
+  speed: number | null;
+  fps: number | null;
+  /** Position atteinte dans le fichier par ffmpeg. */
+  reachedSeconds: number | null;
+  /** Encodeur réellement utilisé (peut être « cpu » après un repli si l'iGPU a échoué). */
+  encoder: 'copy' | 'cpu' | 'vaapi';
+}
+
+export interface StreamAudioTrack {
+  index: number;
+  codec: string;
+  language: string | null;
+  title: string | null;
+  channels: number;
+  default: boolean;
+}
+
+export interface StreamSubtitleTrack {
+  index: number;
+  codec: string;
+  language: string | null;
+  title: string | null;
+  forced: boolean;
+  default: boolean;
+  /** Les sous-titres image (PGS, VobSub) ne sont pas lisibles sur le web. */
+  textBased: boolean;
+}
+
+export interface StreamSubtitles {
+  vtt: string;
+  complete: boolean;
 }
 
 // ── Séances de cinéma (Allociné) ─────────────────────────────────────────
@@ -436,6 +601,59 @@ export class Api {
 
   unlockLink(link: string): Observable<UnlockResult> {
     return this.http.post<UnlockResult>(`${API}/torrents/unlock`, { link });
+  }
+
+  // ── Streaming & reprise de lecture ─────────────────────────────────────
+
+  playbackProgress(tmdbId: number, type: 'movie' | 'tv'): Observable<PlaybackProgress[]> {
+    return this.http.get<PlaybackProgress[]>(`${API}/playback`, { params: { tmdbId, type } });
+  }
+
+  playbackInProgress(limit = 20): Observable<PlaybackProgress[]> {
+    return this.http.get<PlaybackProgress[]>(`${API}/playback/in-progress`, { params: { limit } });
+  }
+
+  savePlaybackProgress(payload: SavePlaybackProgressPayload): Observable<SavePlaybackProgressResult> {
+    return this.http.put<SavePlaybackProgressResult>(`${API}/playback`, payload);
+  }
+
+  deletePlaybackProgress(id: number): Observable<void> {
+    return this.http.delete<void>(`${API}/playback/${id}`);
+  }
+
+  autoPlay(request: AutoPlayRequest): Observable<AutoPlayResult> {
+    return this.http.post<AutoPlayResult>(`${API}/playback/auto`, request);
+  }
+
+  resolveStream(request: StreamResolveRequest): Observable<StreamResolveResult> {
+    return this.http.post<StreamResolveResult>(`${API}/playback/resolve`, request);
+  }
+
+  transcodeHardware(refresh = false): Observable<TranscodeHardware> {
+    return this.http.get<TranscodeHardware>(`${API}/playback/transcoding`, { params: { refresh } });
+  }
+
+  streamInfo(streamId: string): Observable<StreamInfo> {
+    return this.http.get<StreamInfo>(`${API}/playback/stream/${streamId}/info`);
+  }
+
+  /** Instant exact où démarrera le flux demandé à `time` s (image clé précédente quand la vidéo est copiée). */
+  streamSeek(streamId: string, time: number): Observable<{ start: number }> {
+    return this.http.get<{ start: number }>(`${API}/playback/stream/${streamId}/seek`, { params: { time } });
+  }
+
+  /** URL du flux MP4 fragmenté (lue directement par la balise vidéo). */
+  streamPlayUrl(streamId: string, start: number, audio: number, play: string): string {
+    const params = new URLSearchParams({ start: start.toFixed(3), audio: String(audio), play });
+    return `${API}/playback/stream/${streamId}/play?${params}`;
+  }
+
+  streamStats(streamId: string, play: string): Observable<StreamStats> {
+    return this.http.get<StreamStats>(`${API}/playback/stream/${streamId}/stats`, { params: { play } });
+  }
+
+  streamSubtitles(streamId: string, track: number, play: string): Observable<StreamSubtitles> {
+    return this.http.get<StreamSubtitles>(`${API}/playback/stream/${streamId}/subtitles/${track}`, { params: { play } });
   }
 
   // ── Marque-pages torrents (persistés en base) ──────────────────────────

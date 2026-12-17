@@ -55,6 +55,12 @@ final class MediaDetailViewModel {
     private(set) var loadingSeasons: Set<Int> = []
     var expandedSeason: Int?
 
+    // ── Streaming ─────────────────────────────────────────────────────────
+    /// Positions de lecture (film : 0 ou 1 ; série : une par épisode), plus récentes d'abord.
+    private(set) var playback: [PlaybackProgress] = []
+    /// Lecteur plein écran global de l'app.
+    @ObservationIgnored let launcher = PlaybackLauncher.shared
+
     /// Saisons réelles (hors saison 0 = bonus / spéciaux).
     var seasons: [TMDBSeasonSummary] {
         (show?.seasons ?? []).filter { $0.seasonNumber > 0 }
@@ -141,9 +147,137 @@ final class MediaDetailViewModel {
         // Les notes ne dépendent que de l'ID TMDB : elles partent en parallèle
         // du reste pour s'afficher au plus tôt.
         async let ratingsLoaded: Void = loadRatings(forceRefresh: forceRefresh)
+        async let playbackLoaded: Void = loadPlayback()
         await loadDetail(forceRefresh: forceRefresh)
         await loadExtras(forceRefresh: forceRefresh)
         await ratingsLoaded
+        await playbackLoaded
+    }
+
+    // ── Streaming ─────────────────────────────────────────────────────────
+
+    /// Positions de lecture : optionnelles, un échec ne gêne pas la fiche.
+    func loadPlayback() async {
+        guard let list = try? await api.playbackProgress(tmdbId: tmdbId, type: type) else { return }
+        playback = list
+    }
+
+    /// Dernière lecture en cours (film, ou épisode le plus récemment regardé).
+    var resumeEntry: PlaybackProgress? {
+        guard let latest = playback.first, latest.isResumable else { return nil }
+        return latest
+    }
+
+    func episodeProgress(season: Int, episode: Int) -> PlaybackProgress? {
+        playback.first { $0.seasonNumber == season && $0.episodeNumber == episode }
+    }
+
+    func progress(for target: StreamTarget) -> PlaybackProgress? {
+        playback.first { target.matches($0) }
+    }
+
+    private var releaseYear: String? {
+        let raw = movie?.releaseDate ?? show?.firstAirDate
+        guard let raw, raw.count >= 4 else { return nil }
+        return String(raw.prefix(4))
+    }
+
+    private func mediaTarget() -> StreamTarget {
+        StreamTarget(tmdbId: tmdbId, mediaType: type, title: title, year: releaseYear,
+                     posterPath: posterPath, runtime: type == .movie ? movie?.runtime : nil,
+                     originalTitle: movie?.originalTitle ?? show?.originalName)
+    }
+
+    private func episodeTarget(season: Int, episode: Int) -> StreamTarget {
+        let info = seasonEpisodes[season]?.first { $0.episodeNumber == episode }
+        return StreamTarget(tmdbId: tmdbId, mediaType: type, title: title, year: releaseYear,
+                            seasonNumber: season, episodeNumber: episode, episodeName: info?.name,
+                            posterPath: posterPath, runtime: info?.runtime,
+                            originalTitle: movie?.originalTitle ?? show?.originalName)
+    }
+
+    /// Cible de la section « Regarder » : le film, ou pour une série l'épisode en cours
+    /// de lecture, à défaut le premier épisode pas encore vu.
+    var watchTarget: StreamTarget? {
+        if type == .movie { return movie == nil ? nil : mediaTarget() }
+        guard show != nil else { return nil }
+        if let entry = resumeEntry, let season = entry.seasonNumber, let episode = entry.episodeNumber {
+            return episodeTarget(season: season, episode: episode)
+        }
+        return firstUnseenEpisode().map { episodeTarget(season: $0.season, episode: $0.episode) }
+    }
+
+    var watchProgress: PlaybackProgress? {
+        watchTarget.flatMap { progress(for: $0) }
+    }
+
+    /// Saisons réelles avec des épisodes, dans l'ordre.
+    private var orderedSeasons: [TMDBSeasonSummary] {
+        seasons.filter { ($0.episodeCount ?? 0) > 0 }.sorted { $0.seasonNumber < $1.seasonNumber }
+    }
+
+    /// Premier épisode pas encore vu ; le tout premier si la série a été vue en entier.
+    private func firstUnseenEpisode() -> (season: Int, episode: Int)? {
+        for season in orderedSeasons {
+            for episode in 1...(season.episodeCount ?? 1) where !isEpisodeSeen(season: season.seasonNumber, episode: episode) {
+                return (season.seasonNumber, episode)
+            }
+        }
+        return orderedSeasons.first.map { ($0.seasonNumber, 1) }
+    }
+
+    /// Épisode suivant (même saison, sinon début de la suivante) ; nil en fin de série.
+    func nextEpisode(after target: StreamTarget) -> StreamTarget? {
+        guard type == .tv, target.tmdbId == tmdbId, let episode = target.episodeNumber else { return nil }
+        let seasons = orderedSeasons
+        if let current = seasons.first(where: { $0.seasonNumber == target.seasonNumber }),
+           episode < (current.episodeCount ?? 0) {
+            return episodeTarget(season: current.seasonNumber, episode: episode + 1)
+        }
+        return seasons.first { $0.seasonNumber > (target.seasonNumber ?? 0) }
+            .map { episodeTarget(season: $0.seasonNumber, episode: 1) }
+    }
+
+    /// ▶ d'un épisode : reprise s'il est entamé, sinon lecture en un clic.
+    func playEpisode(_ episode: TMDBEpisode) {
+        let target = episodeTarget(season: episode.seasonNumber, episode: episode.episodeNumber)
+        if let progress = progress(for: target), progress.isResumable {
+            launcher.resume(target, progress: progress)
+        } else {
+            launcher.autoPlay(target)
+        }
+    }
+
+    /// La fiche affichée fournit l'épisode suivant au lecteur global.
+    func attachToPlayer() {
+        launcher.setNextEpisodeProvider(owner: self) { [weak self] target in
+            self?.nextEpisode(after: target)
+        }
+    }
+
+    func detachFromPlayer() {
+        launcher.clearNextEpisodeProvider(owner: self)
+    }
+
+    /// Point de sauvegarde du lecteur global, s'il concerne ce média.
+    func applyLatestPlaybackSave() async {
+        guard let result = launcher.lastSaved,
+              result.progress.tmdbId == tmdbId, result.progress.mediaType == type else { return }
+        await applyPlaybackSaved(result)
+    }
+
+    /// Répercute un point de sauvegarde du lecteur : barre de progression, et état « vu » à 90 %.
+    func applyPlaybackSaved(_ result: SavePlaybackProgressResult) async {
+        let progress = result.progress
+        playback = [progress] + playback.filter { $0.id != progress.id }
+        guard result.markedSeen else { return }
+        if let season = progress.seasonNumber, let episode = progress.episodeNumber {
+            applyEpisodeWatchCount(season: season, episode: episode,
+                                   count: episodeWatchCount(season: season, episode: episode) + 1)
+            await syncShowSeen()
+        } else {
+            applyLocalState(seen: true, watchCount: watchCount + 1, liked: liked)
+        }
     }
 
     /// Notes externes (MDBList). Un échec au rafraîchissement ne doit pas

@@ -1,6 +1,6 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Api, Settings, WebSettingsUpdate } from '../../../shared/services/api';
+import { Api, Settings, TranscodeHardware, WebSettingsUpdate } from '../../../shared/services/api';
 import { switchMap } from 'rxjs/operators';
 import { MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
@@ -8,6 +8,7 @@ import { InputTextModule } from 'primeng/inputtext';
 import { ToggleSwitchModule } from 'primeng/toggleswitch';
 import { CardModule } from 'primeng/card';
 import { SelectButtonModule } from 'primeng/selectbutton';
+import { SelectModule } from 'primeng/select';
 import { CheckboxModule } from 'primeng/checkbox';
 import { Spinner } from '../../../shared/components/spinner/spinner';
 import { ThemeMode, ThemeService } from '../../../shared/services/theme';
@@ -18,7 +19,7 @@ import { errorMessage } from '../../../shared/services/http-error';
 @Component({
   selector: 'app-settings',
   standalone: true,
-  imports: [FormsModule, ButtonModule, InputTextModule, ToggleSwitchModule, Spinner, CardModule, SelectButtonModule, CheckboxModule],
+  imports: [FormsModule, ButtonModule, InputTextModule, ToggleSwitchModule, Spinner, CardModule, SelectButtonModule, SelectModule, CheckboxModule],
   templateUrl: './settings.html',
   styleUrl: './settings.scss',
 })
@@ -47,6 +48,53 @@ export class SettingsPage implements OnInit {
     { label: 'Auto', icon: 'pi pi-desktop', value: 'system' },
   ];
 
+  /** Préférences de la lecture en un clic ('' = aucune préférence). */
+  readonly qualityOptions = [
+    { label: 'Indifférent', value: '' },
+    { label: '2160p', value: '2160p' },
+    { label: '1080p', value: '1080p' },
+    { label: '720p', value: '720p' },
+  ];
+  /** Lecture web : encodeur et définition maximale du transcodage. */
+  readonly hardwareOptions = [
+    { label: 'Processeur', value: 'cpu' },
+    { label: 'Intel Quick Sync', value: 'vaapi' },
+  ];
+  readonly maxResolutionOptions = [
+    { label: '1080p', value: '1080p' },
+    { label: '4K', value: '2160p' },
+  ];
+  readonly hardware = signal<TranscodeHardware | null>(null);
+  readonly hardwareChecking = signal(false);
+
+  readonly languageOptions = [
+    { label: 'Indifférent', value: '' },
+    { label: 'VF', value: 'VF' },
+    { label: 'MULTI', value: 'MULTI' },
+    { label: 'VOSTFR', value: 'VOSTFR' },
+  ];
+
+  private static readonly trackLanguages = [
+    { label: 'Français', value: 'fr' },
+    { label: 'Anglais', value: 'en' },
+    { label: 'Espagnol', value: 'es' },
+    { label: 'Allemand', value: 'de' },
+    { label: 'Italien', value: 'it' },
+    { label: 'Portugais', value: 'pt' },
+    { label: 'Japonais', value: 'ja' },
+    { label: 'Coréen', value: 'ko' },
+  ];
+  readonly audioLanguageOptions = [
+    { label: 'Automatique', value: '' },
+    { label: 'Version originale', value: 'original' },
+    ...SettingsPage.trackLanguages,
+  ];
+  readonly subtitleLanguageOptions = [
+    { label: 'Automatique', value: '' },
+    { label: 'Désactivés', value: 'off' },
+    ...SettingsPage.trackLanguages,
+  ];
+
   form: WebSettingsUpdate = {
     ntfyEnabled: false,
     ntfyUrl: '',
@@ -59,6 +107,12 @@ export class SettingsPage implements OnInit {
     prowlarrUrl: '',
     prowlarrApiKey: '',
     allDebridApiKey: '',
+    preferredQuality: '',
+    preferredLanguage: '',
+    preferredAudioLanguage: '',
+    preferredSubtitleLanguage: '',
+    transcodeHardware: 'cpu',
+    transcodeMaxResolution: '1080p',
     tmdbApiKey: '',
     tmdbBaseUrl: '',
     tmdbLanguage: '',
@@ -66,6 +120,22 @@ export class SettingsPage implements OnInit {
 
   ngOnInit() {
     this.loadSettings();
+    this.checkHardware();
+  }
+
+  /** Teste l'encodage matériel Intel sur le serveur (`refresh` relance le test, ex. après avoir passé /dev/dri). */
+  checkHardware(refresh = false) {
+    this.hardwareChecking.set(true);
+    this.api.transcodeHardware(refresh).subscribe({
+      next: status => {
+        this.hardware.set(status);
+        this.hardwareChecking.set(false);
+      },
+      error: () => {
+        this.hardware.set(null);
+        this.hardwareChecking.set(false);
+      },
+    });
   }
 
   loadSettings() {
@@ -85,6 +155,12 @@ export class SettingsPage implements OnInit {
           prowlarrUrl: settings.prowlarrUrl ?? '',
           prowlarrApiKey: settings.prowlarrApiKey ?? '',
           allDebridApiKey: settings.allDebridApiKey ?? '',
+          preferredQuality: settings.preferredQuality ?? '',
+          preferredLanguage: settings.preferredLanguage ?? '',
+          preferredAudioLanguage: settings.preferredAudioLanguage ?? '',
+          preferredSubtitleLanguage: settings.preferredSubtitleLanguage ?? '',
+          transcodeHardware: settings.transcodeHardware ?? 'cpu',
+          transcodeMaxResolution: settings.transcodeMaxResolution ?? '1080p',
           tmdbApiKey: settings.tmdbApiKey ?? '',
           tmdbBaseUrl: settings.tmdbBaseUrl ?? '',
           tmdbLanguage: settings.tmdbLanguage ?? '',

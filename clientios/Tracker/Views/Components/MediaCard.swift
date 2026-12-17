@@ -17,6 +17,9 @@ struct MediaCard: View {
     var seen: Bool = false
     /// Nombre de visionnages : affiché à côté de la coche à partir de 2.
     var watchCount: Int = 0
+    /// Titre et année sous l'affiche. Les étagères les masquent, comme l'app
+    /// TV : l'affiche porte déjà le titre, VoiceOver le lit toujours.
+    var showsCaption: Bool = true
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -32,23 +35,30 @@ struct MediaCard: View {
                         .strokeBorder(Color.appStroke.opacity(0.3), lineWidth: 0.5)
                 }
 
-            Text(title)
-                .font(.footnote.weight(.semibold))
-                .lineLimit(2)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .foregroundStyle(.primary)
+            if showsCaption {
+                Text(title)
+                    .font(.footnote.weight(.semibold))
+                    .lineLimit(2)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .foregroundStyle(.primary)
 
-            Text(subtitle ?? " ")
-                .font(.caption)
-                .lineLimit(1)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .foregroundStyle(.secondary)
+                Text(subtitle ?? " ")
+                    .font(.caption)
+                    .lineLimit(1)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .foregroundStyle(.secondary)
+            }
         }
         // La carte se cale en haut de sa cellule : l'affiche reste alignée d'une
         // vignette à l'autre, et l'espace libre des titres courts passe en bas.
         .frame(maxHeight: .infinity, alignment: .top)
         .contentShape(Rectangle())
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(accessibilityText)
+    }
+
+    private var accessibilityText: String {
+        [title, subtitle, seen ? (watchCount > 1 ? "vu \(watchCount) fois" : "vu") : nil].compactMap { $0 }.joined(separator: ", ")
     }
 
     /// Pastille « vu » : coche blanche sur pastille verte, posée sur l'affiche.

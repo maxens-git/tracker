@@ -1,0 +1,30 @@
+@if (items().length) {
+  <section class="playback-row">
+    <h2 class="section-title">Continuer la lecture</h2>
+    <div class="track">
+      @for (p of items(); track p.id) {
+        <div class="card" role="button" tabindex="0"
+          (click)="resume(p)" (keydown.enter)="resume(p)" (keydown.space)="$event.preventDefault(); resume(p)"
+          [attr.aria-label]="'Reprendre ' + (p.title ?? '') + (label(p) ? ' ' + label(p) : '')">
+          <div class="poster">
+            @if (poster(p); as src) {
+              <img [src]="src" [alt]="p.title ?? ''" loading="lazy" decoding="async" />
+            } @else {
+              <div class="placeholder">{{ p.title }}</div>
+            }
+            <span class="play"><i class="pi pi-play"></i></span>
+            @if (label(p); as l) { <span class="badge">{{ l }}</span> }
+            <button type="button" class="remove" (click)="remove(p, $event)" aria-label="Retirer de « Continuer la lecture »">
+              <i class="pi pi-times"></i>
+            </button>
+            <div class="progress"><span [style.width.%]="percent(p)"></span></div>
+          </div>
+          <div class="meta">
+            <span class="title">{{ p.title }}</span>
+            <span class="remaining">{{ remaining(p) }}</span>
+          </div>
+        </div>
+      }
+    </div>
+  </section>
+}

@@ -18,6 +18,10 @@ struct EpisodeRow: View {
     let isSeen: Bool
     let watchCount: Int
     let isExpanded: Bool
+    /// Bouton « Regarder » (streaming activé dans les réglages).
+    let canStream: Bool
+    /// Part déjà regardée d'une lecture en cours (0 si aucune).
+    let playbackFraction: Double
     @Binding var expandedEpisodeId: Int?
     @Binding var watchHistoryTarget: WatchHistoryTarget?
 
@@ -40,7 +44,8 @@ struct EpisodeRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 9) {
             HStack(spacing: 14) {
-                EpisodeStill(stillPath: episode.stillPath, isSeen: isSeen, isUpcoming: isUpcoming)
+                EpisodeStill(stillPath: episode.stillPath, isSeen: isSeen, isUpcoming: isUpcoming,
+                             playbackFraction: playbackFraction)
 
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 6) {
@@ -64,6 +69,20 @@ struct EpisodeRow: View {
                 }
 
                 Spacer(minLength: 0)
+
+                if canStream && !isUpcoming {
+                    Button {
+                        viewModel.playEpisode(episode)
+                    } label: {
+                        Image(systemName: "play.circle")
+                            .font(.title3)
+                            .foregroundStyle(Color.accentColor)
+                            .frame(width: 36, height: 44)
+                            .contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Regarder l'épisode")
+                }
 
                 if isSeen {
                     Button(action: showHistory) {
@@ -147,6 +166,7 @@ private struct EpisodeStill: View {
     let stillPath: String?
     let isSeen: Bool
     let isUpcoming: Bool
+    let playbackFraction: Double
 
     var body: some View {
         Color.appPlaceholder
@@ -167,6 +187,19 @@ private struct EpisodeStill: View {
                         .background(.ultraThinMaterial, in: .capsule)
                         .environment(\.colorScheme, .dark)
                         .padding(5)
+                }
+            }
+            // Barre « déjà regardé » d'une lecture en cours.
+            .overlay(alignment: .bottom) {
+                if playbackFraction > 0 {
+                    GeometryReader { proxy in
+                        ZStack(alignment: .leading) {
+                            Rectangle().fill(.black.opacity(0.45))
+                            Rectangle().fill(Color.accentColor)
+                                .frame(width: proxy.size.width * playbackFraction)
+                        }
+                    }
+                    .frame(height: 3)
                 }
             }
             .clipShape(.rect(cornerRadius: 10, style: .continuous))

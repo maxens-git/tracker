@@ -9,9 +9,10 @@ namespace Tracker.Services;
 /// <summary>
 /// Interroge Prowlarr (agrégateur d'indexeurs) et ne remonte que les torrents
 /// exploitables par AllDebrid : protocole « torrent » avec un magnet disponible.
-/// L'URL et la clé sont lues dans les réglages (table Settings) à chaque appel.
+/// L'URL et la clé sont lues dans les réglages (table Settings) à chaque appel ; à défaut, dans la
+/// configuration (Prowlarr:Url / Prowlarr:ApiKey), ce qui permet de préconfigurer un environnement de dev.
 /// </summary>
-public class ProwlarrService(HttpClient http, ApiDbContext context, ILogger<ProwlarrService> logger)
+public class ProwlarrService(HttpClient http, ApiDbContext context, ILogger<ProwlarrService> logger, IConfiguration? configuration = null)
 {
     /// <summary>Liste les indexeurs torrent activés dans Prowlarr, pour permettre le filtrage.</summary>
     public async Task<List<IndexerDto>> GetIndexers(CancellationToken cancellationToken)
@@ -99,7 +100,8 @@ public class ProwlarrService(HttpClient http, ApiDbContext context, ILogger<Prow
                 Indexer: ReadString(item, "indexer") ?? "?",
                 MagnetUrl: magnet,
                 Category: ReadFirstCategory(item),
-                PublishDate: ReadDate(item, "publishDate")));
+                PublishDate: ReadDate(item, "publishDate"),
+                Release: ReleaseParser.Parse(title)));
         }
 
         results.Sort((a, b) => b.Seeders.CompareTo(a.Seeders));
@@ -157,10 +159,15 @@ public class ProwlarrService(HttpClient http, ApiDbContext context, ILogger<Prow
     {
         var settings = await context.Settings.AsNoTracking().FirstOrDefaultAsync(s => s.Id == 1, cancellationToken);
 
-        if (string.IsNullOrWhiteSpace(settings?.ProwlarrUrl) || string.IsNullOrWhiteSpace(settings.ProwlarrApiKey))
-            throw new InvalidOperationException("Prowlarr n'est pas configuré (URL ou clé API manquante).");
+        if (!string.IsNullOrWhiteSpace(settings?.ProwlarrUrl) && !string.IsNullOrWhiteSpace(settings.ProwlarrApiKey))
+            return (settings.ProwlarrUrl.TrimEnd('/'), settings.ProwlarrApiKey);
 
-        return (settings.ProwlarrUrl.TrimEnd('/'), settings.ProwlarrApiKey);
+        string? url = configuration?["Prowlarr:Url"];
+        string? apiKey = configuration?["Prowlarr:ApiKey"];
+        if (!string.IsNullOrWhiteSpace(url) && !string.IsNullOrWhiteSpace(apiKey))
+            return (url.TrimEnd('/'), apiKey);
+
+        throw new InvalidOperationException("Prowlarr n'est pas configuré (URL ou clé API manquante).");
     }
 
     private static string? ReadString(JsonElement element, string name) =>

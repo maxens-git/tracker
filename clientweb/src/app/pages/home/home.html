@@ -25,8 +25,11 @@
   }
 
   <div class="rows">
+    @if (streamingEnabled()) {
+      <app-playback-row />
+    }
     @if (d.continueWatching.length) {
-      <app-continue-row title="Reprendre" [items]="d.continueWatching" />
+      <app-continue-row title="Séries en cours" [items]="d.continueWatching" />
     }
     <app-media-row title="Tendances de la semaine" [items]="d.trendingWeek" />
     <app-media-row title="Films populaires" [items]="d.popularMovies" />

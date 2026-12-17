@@ -15,6 +15,10 @@ Appli perso pour suivre les films et séries que je regarde (vu, envie de voir, 
 - JustWatch : dispo streaming
 - Allociné : séances ciné
 - Prowlarr / AllDebrid : recherche/téléchargement
+- ffmpeg (inclus dans l'image Docker) : lecture web. Le navigateur ne sait lire ni le MKV, ni l'AC3/E-AC3/DTS,
+  ni le HEVC : le serveur renvoie le fichier en MP4 fragmenté (vidéo copiée si H.264 8 bits, sinon
+  transcodée ; piste audio choisie convertie en AAC) et extrait les sous-titres texte en WebVTT.
+  Les sous-titres image (PGS/VobSub) ne sont pas disponibles sur le web. Sans ffmpeg, le web lit le lien direct.
 - ntfy : notifs de sortie
 
 ## Lancer en local
@@ -22,6 +26,14 @@ Appli perso pour suivre les films et séries que je regarde (vu, envie de voir, 
 1. Copier `.env.example` en `.env` et remplir les valeurs (clé TMDB, connexion DB...)
 2. `docker compose up` pour l'API
 3. `cd clientweb && npm install && npm start` pour le front en dev
+
+### Avec une base MySQL locale (dev)
+
+`docker-compose.dev.yml` monte un MySQL 8.4 jetable avec deux bases : `tracker` (dev) et `tracker_test` (tests), utilisateur `tracker` / `tracker`.
+
+- `docker compose -f docker-compose.dev.yml up -d db` : juste la base, exposée sur `localhost:3307`. Lancer ensuite l'API avec `dotnet run` en pointant dessus (`Server=localhost;Port=3307;Database=tracker;Uid=tracker;Pwd=tracker;`), et le front avec `npm start`.
+- `docker compose -f docker-compose.dev.yml up` : base + API sur `http://localhost:5050` (le proxy Angular pointe déjà dessus). L'API tourne avec `dotnet watch` sur le code monté : les modifications C# sont rechargées à chaud, sans reconstruire d'image.
+- `docker compose -f docker-compose.dev.yml down -v` : tout effacer, données comprises.
 
 ## Déploiement
 

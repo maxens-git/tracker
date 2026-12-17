@@ -44,6 +44,13 @@ public class SettingsController(
         settings.TmdbApiKey = dto.TmdbApiKey.NullIfBlank();
         settings.TmdbBaseUrl = dto.TmdbBaseUrl.NullIfBlank();
         settings.TmdbLanguage = dto.TmdbLanguage.NullIfBlank();
+        if (dto.PreferredQuality != null) settings.PreferredQuality = dto.PreferredQuality.NullIfBlank();
+        if (dto.PreferredLanguage != null) settings.PreferredLanguage = dto.PreferredLanguage.NullIfBlank();
+        if (dto.PreferredAudioLanguage != null) settings.PreferredAudioLanguage = dto.PreferredAudioLanguage.NullIfBlank();
+        if (dto.PreferredSubtitleLanguage != null) settings.PreferredSubtitleLanguage = dto.PreferredSubtitleLanguage.NullIfBlank();
+        // Valeurs par défaut stockées à null : processeur, 1080p.
+        if (dto.TranscodeHardware != null) settings.TranscodeHardware = dto.TranscodeHardware == "vaapi" ? "vaapi" : null;
+        if (dto.TranscodeMaxResolution != null) settings.TranscodeMaxResolution = dto.TranscodeMaxResolution == "2160p" ? "2160p" : null;
         settings.UpdatedAt = DateTime.UtcNow;
 
         await context.SaveChangesAsync();
@@ -137,5 +144,11 @@ public class SettingsController(
             settings.TmdbBaseUrl,
             settings.TmdbLanguage,
             settings.UpdatedAt,
-            settings.IosLocalNotificationsEnabled);
+            settings.IosLocalNotificationsEnabled,
+            settings.PreferredQuality,
+            settings.PreferredLanguage,
+            settings.TranscodeHardware ?? "cpu",
+            settings.TranscodeMaxResolution ?? "1080p",
+            settings.PreferredAudioLanguage,
+            settings.PreferredSubtitleLanguage);
 }

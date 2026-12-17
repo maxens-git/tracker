@@ -203,22 +203,6 @@ struct RowDivider: View {
     }
 }
 
-// MARK: - Étiquettes
-
-/// Étiquette capsule pour un genre / tag, dans le gris de remplissage système.
-struct TagChip: View {
-    let label: String
-
-    var body: some View {
-        Text(label)
-            .font(.subheadline)
-            .foregroundStyle(.primary)
-            .padding(.horizontal, 12)
-            .padding(.vertical, 6)
-            .background(Color(.tertiarySystemFill), in: .capsule)
-    }
-}
-
 // MARK: - Badge lecture
 
 /// Pastille lecture posée sur la vignette d'une bande-annonce (qui se lance

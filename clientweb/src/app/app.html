@@ -6,3 +6,7 @@
 <main class="page-content">
   <router-outlet />
 </main>
+<!-- Lecteur chargé à la première lecture : il ne pèse pas sur le démarrage de l'app. -->
+@defer (when player.state().kind !== 'idle') {
+  <app-player-overlay />
+}
