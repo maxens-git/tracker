@@ -121,10 +121,15 @@
     }
   }
 
-  /* Sous-titres : lisibles sur n'importe quelle image. */
+  /* Sous-titres : sans bandeau, un contour noir les garde lisibles sur n'importe quelle image. */
   video::cue {
-    background: rgb(0 0 0 / 55%);
+    background: transparent;
     color: #fff;
+    text-shadow:
+      0 0 3px #000,
+      0 0 3px #000,
+      1px 1px 2px #000,
+      -1px -1px 2px #000;
     font-size: clamp(1rem, 2.6vw, 2rem);
     line-height: 1.3;
   }
