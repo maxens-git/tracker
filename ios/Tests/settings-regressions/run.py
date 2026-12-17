@@ -6,7 +6,7 @@ import subprocess
 import tempfile
 
 directory = Path(__file__).resolve().parent
-state = (directory.parents[1] / "Tracker/Models/SettingsLoadState.swift").read_text()
+state = (directory.parents[1] / "../TrackerKit/Models/SettingsLoadState.swift").read_text()
 
 with tempfile.TemporaryDirectory(prefix="tracker-settings-regressions-", dir="/tmp") as temporary:
     temporary = Path(temporary)

@@ -9,7 +9,10 @@
 //  les appelants n'ont ainsi pas besoin d'importer UIKit, requis depuis
 //  Xcode 26 pour accéder à un membre d'un module non importé directement.
 //
+//  Sur macOS (pas de moteur haptique sur Mac), tous les appels sont sans effet.
+//
 
+#if canImport(UIKit)
 import UIKit
 
 enum Haptics {
@@ -53,3 +56,13 @@ enum Haptics {
         UISelectionFeedbackGenerator().selectionChanged()
     }
 }
+#else
+enum Haptics {
+    enum Impact { case light, medium, heavy, soft, rigid }
+    static func success() {}
+    static func error() {}
+    static func warning() {}
+    static func impact(_ style: Impact = .medium) {}
+    static func selection() {}
+}
+#endif

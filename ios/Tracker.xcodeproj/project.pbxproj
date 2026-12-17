@@ -33,6 +33,12 @@
 			path = Tracker;
 			sourceTree = "<group>";
 		};
+		A6CCEB102FD0000200532E72 /* TrackerKit */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			name = TrackerKit;
+			path = ../TrackerKit;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -51,6 +57,7 @@
 			isa = PBXGroup;
 			children = (
 				A6CCEA9F2FC9FA0100532E72 /* Tracker */,
+				A6CCEB102FD0000200532E72 /* TrackerKit */,
 				A6CCEA9E2FC9FA0100532E72 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -80,6 +87,7 @@
 			);
 			fileSystemSynchronizedGroups = (
 				A6CCEA9F2FC9FA0100532E72 /* Tracker */,
+				A6CCEB102FD0000200532E72 /* TrackerKit */,
 			);
 			name = Tracker;
 			packageProductDependencies = (

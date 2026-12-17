@@ -5,7 +5,7 @@ import subprocess
 import tempfile
 
 directory = Path(__file__).resolve().parent
-app = directory.parents[1] / "Tracker"
+app = directory.parents[2] / "TrackerKit"
 calendar = (app / "ViewModels/ReleaseCalendarViewModel.swift").read_text()
 # Compile the original Foundation-only value types without the SwiftUI view model.
 calendar_types = (

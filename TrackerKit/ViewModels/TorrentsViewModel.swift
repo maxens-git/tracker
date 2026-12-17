@@ -7,7 +7,6 @@
 //
 
 import Foundation
-import UIKit
 
 /// Onglet de la page torrents : résultats de recherche ou marque-pages.
 enum TorrentsTab: Hashable { case results, bookmarks }
@@ -200,7 +199,7 @@ final class TorrentsViewModel {
     // ── Presse-papiers ─────────────────────────────────────────────────────
 
     func copy(_ link: String) {
-        UIPasteboard.general.string = link
+        Clipboard.copy(link)
         Haptics.success()
     }
 
@@ -231,7 +230,7 @@ final class TorrentsViewModel {
             .filter { selectedLinks.contains($0.link) }
             .compactMap { resolved[$0.link] }
         guard !links.isEmpty else { return }
-        UIPasteboard.general.string = links.joined(separator: "\n")
+        Clipboard.copy(links.joined(separator: "\n"))
         Haptics.success()
     }
 

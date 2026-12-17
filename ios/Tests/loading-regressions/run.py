@@ -9,9 +9,9 @@ directory = Path(__file__).resolve().parent
 ios_dir = directory.parents[1]
 sources = [
     directory / "Probe.swift",
-    ios_dir / "Tracker/Models/ShowtimesModels.swift",
-    ios_dir / "Tracker/ViewModels/ShowtimesViewModel.swift",
-    ios_dir / "Tracker/ViewModels/LogsViewModel.swift",
+    ios_dir / "../TrackerKit/Models/ShowtimesModels.swift",
+    ios_dir / "../TrackerKit/ViewModels/ShowtimesViewModel.swift",
+    ios_dir / "../TrackerKit/ViewModels/LogsViewModel.swift",
 ]
 
 with tempfile.TemporaryDirectory(prefix="tracker-loading-regressions-", dir="/tmp") as temporary:
