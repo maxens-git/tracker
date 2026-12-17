@@ -12,8 +12,6 @@ node_modules
 npm-debug.log*
 yarn.lock
 pnpm-lock.yaml
-web/node_modules
-web/dist
 
 # Secrets et config locale : ne jamais embarquer dans l'image
 .env
@@ -23,10 +21,9 @@ appsettings.Development.json
 appsettings.*.local.json
 
 # Inutile au build
-clientweb/node_modules
-clientweb/dist
-clientweb/.angular
-clientios
-Tests/bin
-Tests/obj
-*.bak
+web/node_modules
+web/dist
+web/.angular
+ios
+server/TrackerApi.Tests
+scripts

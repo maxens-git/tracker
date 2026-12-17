@@ -38,6 +38,10 @@ TestResults/
 .claude/
 # Xcode
 xcuserdata/
-clientios/build/
+ios/build/
 *.xcarchive
 *.ipa
+
+# macOS / Xcode
+.DS_Store
+xcuserdata/

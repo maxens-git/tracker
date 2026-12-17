@@ -2,11 +2,22 @@
 
 Appli perso pour suivre les films et séries que je regarde (vu, envie de voir, listes, notifs de sortie...).
 
+## Organisation du dépôt
+
+```
+server/TrackerApi/        API ASP.NET Core (Controllers, Data, Dtos, Models, Services, Migrations, Seed)
+server/TrackerApi.Tests/  tests de régression de l'API (xUnit)
+web/                      client web Angular
+ios/                      client iOS SwiftUI (+ ios/Tests : régressions)
+scripts/                  déploiement, scripts ponctuels, init de la base et de Prowlarr en dev
+Dockerfile                image unique : build du web + de l'API
+```
+
 ## Archi
 
 - **Backend** : API ASP.NET Core (C#) + MySQL via EF Core. Sert aussi les fichiers statiques du client web, donc une seule appli à déployer.
-- **Client web** (`clientweb/`) : Angular + PrimeNG.
-- **Client iOS** (`clientios/`) : app SwiftUI. Elle appelle TMDB directement pour les métadonnées (affiches, titres...) et l'API pour l'état perso (vu / aimé / listes).
+- **Client web** (`web/`) : Angular + PrimeNG.
+- **Client iOS** (`ios/`) : app SwiftUI. Elle appelle TMDB directement pour les métadonnées (affiches, titres...) et l'API pour l'état perso (vu / aimé / listes).
 - **Base de données** : MySQL, tourne à part (pas dans le docker-compose).
 
 ## Intégrations externes
@@ -25,22 +36,22 @@ Appli perso pour suivre les films et séries que je regarde (vu, envie de voir, 
 
 1. Copier `.env.example` en `.env` et remplir les valeurs (clé TMDB, connexion DB...)
 2. `docker compose up` pour l'API
-3. `cd clientweb && npm install && npm start` pour le front en dev
+3. `cd web && npm install && npm start` pour le front en dev
 
 ### Avec une base MySQL locale (dev)
 
 `docker-compose.dev.yml` monte un MySQL 8.4 jetable avec deux bases : `tracker` (dev) et `tracker_test` (tests), utilisateur `tracker` / `tracker`.
 
-- `docker compose -f docker-compose.dev.yml up -d db` : juste la base, exposée sur `localhost:3307`. Lancer ensuite l'API avec `dotnet run` en pointant dessus (`Server=localhost;Port=3307;Database=tracker;Uid=tracker;Pwd=tracker;`), et le front avec `npm start`.
+- `docker compose -f docker-compose.dev.yml up -d db` : juste la base, exposée sur `localhost:3307`. Lancer ensuite l'API avec `dotnet run` depuis `server/TrackerApi/` en pointant dessus (`Server=localhost;Port=3307;Database=tracker;Uid=tracker;Pwd=tracker;`), et le front avec `npm start`.
 - `docker compose -f docker-compose.dev.yml up` : base + API sur `http://localhost:5050` (le proxy Angular pointe déjà dessus). L'API tourne avec `dotnet watch` sur le code monté : les modifications C# sont rechargées à chaud, sans reconstruire d'image.
 - `docker compose -f docker-compose.dev.yml down -v` : tout effacer, données comprises.
 
 ## Déploiement
 
-`./deploy.sh` build et push l'image Docker (arm & x86)
+`scripts/deploy.sh` build et push l'image Docker (arm & x86)
 
 ## Tests de l'API
 
-`dotnet test Tests/TrackerApi.Tests.csproj`
+`dotnet test` (depuis la racine, via `tracker.sln`)
 
 Les tests de régression utilisent une base SQLite en mémoire et des réponses HTTP simulées : aucune base de production ni service externe n'est appelé. Ils couvrent notamment la restauration des sauvegardes, les visionnages concurrents, les notifications, les calendriers et la validation des entrées.

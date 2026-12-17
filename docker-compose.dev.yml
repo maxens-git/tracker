@@ -30,7 +30,7 @@ services:
       - "${DEV_DB_PORT:-3307}:3306"
     volumes:
       - db-data:/var/lib/mysql
-      - ./Scripts/dev-db:/docker-entrypoint-initdb.d:ro
+      - ./scripts/dev-db:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-proot"]
       interval: 5s
@@ -67,14 +67,15 @@ services:
       # Clé API C411 : dans .env (non versionné), jamais dans ce fichier.
       APIKEY_C411: ${C411_API_KEY:-}
     volumes:
-      - ./Scripts/dev-prowlarr/seed-indexers.sh:/seed-indexers.sh:ro
+      - ./scripts/dev-prowlarr/seed-indexers.sh:/seed-indexers.sh:ro
     depends_on:
       - prowlarr
     restart: "no"
 
   api:
     image: mcr.microsoft.com/dotnet/sdk:9.0
-    working_dir: /src
+    # Dossier du projet : c'est là que l'API trouve appsettings*.json et Seed/Data.
+    working_dir: /src/server/TrackerApi
     # ffmpeg : lecture web (conversion du son, pistes audio/sous-titres).
     command: >
       sh -c "(command -v ffmpeg >/dev/null || (apt-get update -qq && apt-get install -y -qq --no-install-recommends ffmpeg >/dev/null))
@@ -97,12 +98,12 @@ services:
     volumes:
       - .:/src
       # bin/obj propres au conteneur (Linux) : ne se mélangent pas avec ceux de l'hôte (macOS).
-      - api-bin:/src/bin
-      - api-obj:/src/obj
+      - api-bin:/src/server/TrackerApi/bin
+      - api-obj:/src/server/TrackerApi/obj
       - nuget-cache:/root/.nuget/packages
       # Masque les clients : inutiles à l'API, et des milliers de fichiers à surveiller pour rien.
-      - /src/clientweb
-      - /src/clientios
+      - /src/web
+      - /src/ios
     depends_on:
       db:
         condition: service_healthy

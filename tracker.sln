@@ -2,11 +2,11 @@ Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 17
 VisualStudioVersion = 17.5.2.0
 MinimumVisualStudioVersion = 10.0.40219.1
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TrackerApi", "TrackerApi.csproj", "{7C63E3A8-DDA8-BAD3-99E9-F38B4A148289}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TrackerApi", "server\TrackerApi\TrackerApi.csproj", "{7C63E3A8-DDA8-BAD3-99E9-F38B4A148289}"
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Tests", "Tests", "{0AB3BF05-4346-4AA6-1389-037BE0695223}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TrackerApi.Tests", "Tests\TrackerApi.Tests.csproj", "{B7EC95CD-B034-4CAA-BB9D-EEFD81FF624B}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TrackerApi.Tests", "server\TrackerApi.Tests\TrackerApi.Tests.csproj", "{B7EC95CD-B034-4CAA-BB9D-EEFD81FF624B}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
