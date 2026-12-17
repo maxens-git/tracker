@@ -54,6 +54,8 @@ final class MediaDetailViewModel {
     private(set) var seasonEpisodes: [Int: [TMDBEpisode]] = [:]
     private(set) var loadingSeasons: Set<Int> = []
     var expandedSeason: Int?
+    /// Vrai dès que l'utilisateur a choisi une saison : on ne la change plus d'office.
+    @ObservationIgnored private var seasonPickedByUser = false
 
     // ── Streaming ─────────────────────────────────────────────────────────
     /// Positions de lecture (film : 0 ou 1 ; série : une par épisode), plus récentes d'abord.
@@ -152,6 +154,13 @@ final class MediaDetailViewModel {
         await loadExtras(forceRefresh: forceRefresh)
         await ratingsLoaded
         await playbackLoaded
+        // Les positions de lecture arrivent en parallèle du détail : si un épisode est en
+        // cours ailleurs que dans la saison ouverte d'office, on ouvre plutôt la sienne.
+        if type == .tv, !seasonPickedByUser, let season = resumeEntry?.seasonNumber,
+           season != expandedSeason, seasons.contains(where: { $0.seasonNumber == season }) {
+            expandedSeason = season
+            await loadSeasonIfNeeded(season)
+        }
     }
 
     // ── Streaming ─────────────────────────────────────────────────────────
@@ -197,14 +206,14 @@ final class MediaDetailViewModel {
     }
 
     /// Cible de la section « Regarder » : le film, ou pour une série l'épisode en cours
-    /// de lecture, à défaut le premier épisode pas encore vu.
+    /// de lecture, à défaut celui qui suit le dernier épisode vu.
     var watchTarget: StreamTarget? {
         if type == .movie { return movie == nil ? nil : mediaTarget() }
         guard show != nil else { return nil }
         if let entry = resumeEntry, let season = entry.seasonNumber, let episode = entry.episodeNumber {
             return episodeTarget(season: season, episode: episode)
         }
-        return firstUnseenEpisode().map { episodeTarget(season: $0.season, episode: $0.episode) }
+        return nextEpisodeToWatch().map { episodeTarget(season: $0.season, episode: $0.episode) }
     }
 
     var watchProgress: PlaybackProgress? {
@@ -214,6 +223,25 @@ final class MediaDetailViewModel {
     /// Saisons réelles avec des épisodes, dans l'ordre.
     private var orderedSeasons: [TMDBSeasonSummary] {
         seasons.filter { ($0.episodeCount ?? 0) > 0 }.sorted { $0.seasonNumber < $1.seasonNumber }
+    }
+
+    /// Épisode qui suit le dernier épisode vu (dans l'ordre de diffusion). Si rien n'a été
+    /// vu, ou si le dernier épisode de la série l'a été, premier épisode non vu.
+    private func nextEpisodeToWatch() -> (season: Int, episode: Int)? {
+        let seasons = orderedSeasons
+        let lastSeen = seasons.reversed().lazy.compactMap { season -> (Int, Int)? in
+            let count = season.episodeCount ?? 0
+            guard count > 0 else { return nil }
+            return (1...count).reversed()
+                .first { self.isEpisodeSeen(season: season.seasonNumber, episode: $0) }
+                .map { (season.seasonNumber, $0) }
+        }.first
+        if let (season, episode) = lastSeen,
+           let index = seasons.firstIndex(where: { $0.seasonNumber == season }) {
+            if episode < (seasons[index].episodeCount ?? 0) { return (season, episode + 1) }
+            if index + 1 < seasons.count { return (seasons[index + 1].seasonNumber, 1) }
+        }
+        return firstUnseenEpisode()
     }
 
     /// Premier épisode pas encore vu ; le tout premier si la série a été vue en entier.
@@ -565,6 +593,7 @@ final class MediaDetailViewModel {
 
     /// Sélectionne une saison dans le menu et charge ses épisodes au besoin.
     func selectSeason(_ number: Int) async {
+        seasonPickedByUser = true
         guard expandedSeason != number else { return }
         expandedSeason = number
         await loadSeasonIfNeeded(number)
@@ -572,10 +601,13 @@ final class MediaDetailViewModel {
 
     /// Saison ouverte par défaut : la première non terminée (là où on en est),
     /// sinon la dernière — comme la reprise de lecture des apps vidéo.
+    /// Saison ouverte par défaut : celle de la lecture en cours, sinon celle du prochain
+    /// épisode à regarder (après le dernier vu), sinon la première.
     private func defaultSeasonNumber() -> Int? {
-        let real = seasons.filter { ($0.episodeCount ?? 0) > 0 }
-        let current = real.first { !isSeasonFullySeen($0.seasonNumber, episodeCount: $0.episodeCount ?? 0) }
-        return (current ?? real.last ?? seasons.first)?.seasonNumber
+        if let season = resumeEntry?.seasonNumber, seasons.contains(where: { $0.seasonNumber == season }) {
+            return season
+        }
+        return (nextEpisodeToWatch()?.season ?? orderedSeasons.first?.seasonNumber ?? seasons.first?.seasonNumber)
     }
 
     private func loadSeasonIfNeeded(_ number: Int) async {

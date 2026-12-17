@@ -163,8 +163,8 @@ struct TMDBService {
     }
 
     /// Détail d'une saison (avec la liste des épisodes).
-    func season(showId: Int, seasonNumber: Int) async throws -> TMDBSeasonDetail {
-        try await get("/tv/\(showId)/season/\(seasonNumber)")
+    func season(showId: Int, seasonNumber: Int, forceRefresh: Bool = false) async throws -> TMDBSeasonDetail {
+        try await get("/tv/\(showId)/season/\(seasonNumber)", forceRefresh: forceRefresh)
     }
 
     /// Médias similaires (même type que le média consulté).

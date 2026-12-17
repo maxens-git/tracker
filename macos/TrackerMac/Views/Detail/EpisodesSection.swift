@@ -52,11 +52,6 @@ struct EpisodesSection: View {
                 ProgressView().frame(maxWidth: .infinity, minHeight: 120)
             }
         }
-        .task {
-            if viewModel.expandedSeason == nil, let first = viewModel.seasons.first {
-                await viewModel.selectSeason(first.seasonNumber)
-            }
-        }
     }
 
     private var seasonSubtitle: String? {

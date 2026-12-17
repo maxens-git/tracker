@@ -28,6 +28,8 @@ final class TMDBService {
     var failure = Failure.none
     var cancelOnMovie = false
     var disableOnMovie = false
+    /// Série en cours dont la saison a débuté il y a des années (diffusion hebdomadaire).
+    var ongoingOldSeason = false
 
     func movie(_ id: Int, forceRefresh: Bool) async throws -> TMDBMovie {
         if failure == .movie { throw ProbeError.offline }
@@ -40,6 +42,13 @@ final class TMDBService {
 
     func show(_ id: Int, forceRefresh: Bool) async throws -> TMDBShow {
         if failure == .show { throw ProbeError.offline }
+        if ongoingOldSeason {
+            return try JSONDecoder().decode(TMDBShow.self, from: Data("""
+                {"id":\(id),"name":"Show","seasons":[
+                  {"id":1,"season_number":1,"name":"Season 1","episode_count":2,"air_date":"2020-01-01"}
+                ],"last_episode_to_air":{"season_number":1,"episode_number":1,"air_date":"2020-01-01"}}
+                """.utf8))
+        }
         return try JSONDecoder().decode(TMDBShow.self, from: Data("""
             {"id":\(id),"name":"Show","seasons":[
               {"id":1,"season_number":1,"name":"Season 1","episode_count":1,"air_date":"2099-12-31"}
@@ -47,7 +56,7 @@ final class TMDBService {
             """.utf8))
     }
 
-    func season(showId: Int, seasonNumber: Int) async throws -> TMDBSeasonDetail {
+    func season(showId: Int, seasonNumber: Int, forceRefresh: Bool = false) async throws -> TMDBSeasonDetail {
         if failure == .season { throw ProbeError.offline }
         return try JSONDecoder().decode(TMDBSeasonDetail.self, from: Data("""
             {"id":1,"season_number":1,"name":"Season 1","episodes":[
@@ -119,5 +128,15 @@ final class LocalNotificationService {
         _ = try await sync.sync()
         precondition(notifications.scheduleCalls == 2)
         print("PASS: disabling notifications during discovery prevents rescheduling")
+
+        // Saison débutée il y a des années mais toujours diffusée : ses épisodes à venir
+        // sont inspectés grâce au dernier épisode diffusé, malgré la limite des 90 jours.
+        tmdb.disableOnMovie = false
+        NotificationPreferences.delivery = .tracker
+        tmdb.ongoingOldSeason = true
+        api.tracked = [tracked(.tv)]
+        let ongoing = try await sync.sync()
+        precondition(ongoing == 1, "ongoing season items: \(ongoing)")
+        print("PASS: an ongoing season that started long ago still lists its upcoming episodes")
     }
 }

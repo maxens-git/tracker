@@ -129,7 +129,10 @@ final class PlaybackSession: Identifiable {
             let ready = state == .readyToPlay
             Task { @MainActor in
                 // KSPlayer remet « ajuster » à chaque ouverture du fichier : on réapplique le format choisi.
-                if ready { self?.applyVideoFormat() }
+                if ready {
+                    self?.applyVideoFormat()
+                    self?.applyAudioSettings()
+                }
                 self?.apply(playing: playing, buffering: buffering, paused: paused)
             }
         }
@@ -171,6 +174,39 @@ final class PlaybackSession: Identifiable {
     func seek(to time: TimeInterval) {
         position = time
         coordinator.seek(time: time)
+    }
+
+    // ── Volume et vitesse ──
+
+    /// Volume (0…1), conservé d'une lecture à l'autre.
+    private(set) var volume: Float = UserDefaults.standard.object(forKey: "player.volume") as? Float ?? 1
+    private(set) var isMuted = false
+    /// Vitesse de lecture (1 = normale).
+    private(set) var rate: Float = 1
+
+    func setVolume(_ value: Float) {
+        volume = min(max(0, value), 1)
+        UserDefaults.standard.set(volume, forKey: "player.volume")
+        if isMuted && volume > 0 { isMuted = false }
+        applyAudioSettings()
+    }
+
+    func setMuted(_ muted: Bool) {
+        isMuted = muted
+        applyAudioSettings()
+    }
+
+    func setRate(_ value: Float) {
+        rate = value
+        coordinator.playerLayer?.player.playbackRate = value
+    }
+
+    /// Réapplique volume, sourdine et vitesse (le lecteur les réinitialise à l'ouverture du fichier).
+    private func applyAudioSettings() {
+        guard let player = coordinator.playerLayer?.player else { return }
+        player.playbackVolume = volume
+        player.isMuted = isMuted
+        if player.playbackRate != rate { player.playbackRate = rate }
     }
 
     var audioTracks: [any MediaPlayerTrack] {

@@ -79,15 +79,21 @@ final class ReleaseDiscoveryService {
                 } ?? []
 
             let undatedSeasons = self.undatedSeasons(for: tracked, show: show)
+            // Saison en cours de diffusion (prochain / dernier épisode) : inspectée même si
+            // elle a débuté il y a plus de 90 jours, sinon ses épisodes suivants manquent.
+            let activeSeasons = Set([show.nextEpisodeToAir?.seasonNumber, show.lastEpisodeToAir?.seasonNumber]
+                .compactMap { $0 })
             let seasonsToInspect = (show.seasons ?? [])
-                .filter(shouldInspectSeason)
+                .filter { activeSeasons.contains($0.seasonNumber) || shouldInspectSeason($0) }
                 .suffix(3)
 
             // Chaque épisode conserve son propre item et recevra donc sa propre
             // notification, y compris lorsque plusieurs épisodes sortent le même jour.
             var episodes: [ReleaseCalendarItem] = []
             for season in seasonsToInspect {
-                let detail = try await tmdb.season(showId: show.id, seasonNumber: season.seasonNumber)
+                // Même fraîcheur que la fiche : une saison en cache garderait d'anciens épisodes.
+                let detail = try await tmdb.season(showId: show.id, seasonNumber: season.seasonNumber,
+                                                   forceRefresh: forceRefresh)
                 episodes += detail.episodes
                     .filter { isFuture($0.airDate) }
                     .map { episode in

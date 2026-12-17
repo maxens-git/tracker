@@ -169,28 +169,25 @@ private struct ActivityChart: View {
                             .font(.callout).monospacedDigit().foregroundStyle(.secondary)
                     }
                 }
-                Chart {
-                    ForEach(bars) { bar in
-                        BarMark(x: .value("Période", bar.label), y: .value("Nombre", bar.movies))
-                            .foregroundStyle(by: .value("Type", "Films"))
-                        BarMark(x: .value("Période", bar.label), y: .value("Nombre", bar.episodes))
-                            .foregroundStyle(by: .value("Type", "Épisodes"))
-                    }
-                    .clipShape(.rect(cornerRadius: 3))
-                    .opacity(selected == nil ? 1 : 0.55)
-
-                    if let bar = selectedBar {
-                        BarMark(x: .value("Période", bar.label), y: .value("Nombre", bar.movies))
-                            .foregroundStyle(by: .value("Type", "Films"))
-                            .clipShape(.rect(cornerRadius: 3))
-                        BarMark(x: .value("Période", bar.label), y: .value("Nombre", bar.episodes))
-                            .foregroundStyle(by: .value("Type", "Épisodes"))
-                            .clipShape(.rect(cornerRadius: 3))
-                    }
+                Chart(bars) { bar in
+                    // Un BarMark par série et par période : Swift Charts les empile. La période
+                    // survolée est mise en avant en atténuant les autres (sans redessiner de barre).
+                    let dimmed = selected != nil && selected != bar.label
+                    BarMark(x: .value("Période", bar.label), y: .value("Nombre", bar.movies))
+                        .foregroundStyle(by: .value("Type", "Films"))
+                        .opacity(dimmed ? 0.35 : 1)
+                    BarMark(x: .value("Période", bar.label), y: .value("Nombre", bar.episodes))
+                        .foregroundStyle(by: .value("Type", "Épisodes"))
+                        .opacity(dimmed ? 0.35 : 1)
                 }
                 .chartForegroundStyleScale(["Films": SeriesColor.movies, "Épisodes": SeriesColor.episodes])
                 .chartLegend(position: .top, alignment: .leading)
                 .chartXSelection(value: $selected)
+                .chartXAxis {
+                    AxisMarks { _ in
+                        AxisValueLabel(collisionResolution: .greedy, orientation: .horizontal)
+                    }
+                }
                 .chartYAxis {
                     AxisMarks(position: .leading) { _ in
                         AxisGridLine().foregroundStyle(.quaternary)
@@ -230,7 +227,7 @@ private struct GenresCard: View {
                     Chart(genres.prefix(10)) { genre in
                         BarMark(x: .value("Titres", genre.count), y: .value("Genre", genre.name))
                             .foregroundStyle(SeriesColor.movies)
-                            .clipShape(.rect(cornerRadius: 3))
+                            .cornerRadius(3)
                             .annotation(position: .trailing, spacing: 6) {
                                 Text("\(genre.count) · \(genre.percentage) %")
                                     .font(.caption).monospacedDigit().foregroundStyle(.secondary)

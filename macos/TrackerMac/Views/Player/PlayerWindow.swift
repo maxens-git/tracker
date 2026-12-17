@@ -2,9 +2,11 @@
 //  PlayerWindow.swift
 //  TrackerMac
 //
-//  Fenêtre du lecteur : la vidéo KSPlayer (lien direct AllDebrid, aucun transcodage) et
-//  des contrôles qui apparaissent au survol. Clavier : espace (lecture / pause),
-//  ← / → (±10 s), F (plein écran), Échap (quitter le plein écran ou fermer).
+//  Fenêtre du lecteur : vidéo KSPlayer (lien direct AllDebrid, aucun transcodage) et
+//  contrôles en Liquid Glass qui apparaissent au mouvement de la souris.
+//
+//  Clavier : espace (lecture / pause), ← / → (±10 s), ⇧← / ⇧→ (±60 s), ↑ / ↓ (volume),
+//  M (son), I (informations), N (épisode suivant), F (plein écran), Échap.
 //
 
 import AppKit
@@ -25,20 +27,22 @@ struct PlayerWindow: View {
             case .idle:
                 EmptyView()
             case let .loading(target, message):
-                StatusView(title: target.displayTitle, systemImage: nil, message: message,
+                StatusView(target: target, systemImage: nil, message: message,
                            buttonTitle: "Annuler") { launcher.close() }
             case let .failed(target, message):
-                StatusView(title: target.displayTitle, systemImage: "exclamationmark.circle", message: message,
+                StatusView(target: target, systemImage: "exclamationmark.triangle", message: message,
                            buttonTitle: "Fermer") { launcher.close() }
             case let .playing(session):
                 PlayerView(session: session, next: launcher.nextEpisode(after: session.target),
-                           playNext: { launcher.autoPlay($0) })
+                           playNext: { launcher.autoPlay($0) },
+                           close: { launcher.close() })
                     .id(session.id)
             }
         }
         .ignoresSafeArea()
-        .frame(minWidth: 640, minHeight: 360)
-        // Lecture fermée (bouton, fin de lecture…) : la fenêtre se ferme avec.
+        .frame(minWidth: 720, minHeight: 405)
+        .preferredColorScheme(.dark)
+        // Lecture fermée (bouton, fin…) : la fenêtre se ferme avec.
         .onChange(of: launcher.isPresented) { _, presented in
             if !presented { dismissWindow(id: Self.id) }
         }
@@ -47,28 +51,50 @@ struct PlayerWindow: View {
     }
 }
 
-/// Chargement / échec.
+// MARK: - Chargement / échec
+
 private struct StatusView: View {
-    let title: String
+    let target: StreamTarget
     let systemImage: String?
     let message: String
     let buttonTitle: String
     let action: () -> Void
 
     var body: some View {
-        VStack(spacing: 16) {
-            if let systemImage {
-                Image(systemName: systemImage).font(.largeTitle).foregroundStyle(.secondary)
-            } else {
-                ProgressView().controlSize(.large)
+        ZStack {
+            // Affiche floutée en fond pendant l'attente.
+            RemoteImage(url: TMDBService.posterURL(target.posterPath, size: "w780"))
+                .blur(radius: 60)
+                .opacity(0.45)
+                .ignoresSafeArea()
+            VStack(spacing: 18) {
+                PosterImage(path: target.posterPath, size: "w342", cornerRadius: 12)
+                    .frame(width: 150)
+                    .shadow(radius: 20)
+                VStack(spacing: 6) {
+                    Text(target.title).font(.title.bold())
+                    if let code = target.episodeCode {
+                        Text([code, target.episodeName].compactMap { $0 }.joined(separator: " · "))
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                HStack(spacing: 10) {
+                    if let systemImage {
+                        Image(systemName: systemImage).foregroundStyle(.yellow)
+                    } else {
+                        ProgressView().controlSize(.small)
+                    }
+                    Text(message).foregroundStyle(.secondary)
+                }
+                .frame(maxWidth: 460)
+                Button(buttonTitle, action: action)
+                    .buttonStyle(.glass)
+                    .controlSize(.large)
+                    .keyboardShortcut(.cancelAction)
             }
-            Text(title).font(.title2.bold()).multilineTextAlignment(.center)
-            Text(message).foregroundStyle(.secondary).multilineTextAlignment(.center)
-            Button(buttonTitle, action: action)
-                .controlSize(.large)
-                .keyboardShortcut(.cancelAction)
+            .multilineTextAlignment(.center)
+            .padding(40)
         }
-        .padding(32)
         .foregroundStyle(.white)
     }
 }
@@ -79,50 +105,53 @@ private struct PlayerView: View {
     let session: PlaybackSession
     let next: StreamTarget?
     let playNext: (StreamTarget) -> Void
+    let close: () -> Void
 
     @State private var controlsVisible = true
+    @State private var pointerOverControls = false
     @State private var hideTask: Task<Void, Never>?
-    @State private var scrubbing = false
-    @State private var scrubPosition: Double = 0
+    @State private var flash: Flash?
+    @AppStorage("player.streamInfo") private var showInfo = false
     @FocusState private var focused: Bool
+
+    /// Retour visuel bref au centre (pause, ±10 s, volume).
+    private struct Flash: Equatable {
+        let id = UUID()
+        let symbol: String
+        var text: String?
+    }
 
     var body: some View {
         ZStack {
-            GeometryReader { geometry in
-                let size = session.videoFormat.frame(in: geometry.size)
-                KSVideoPlayer(coordinator: session.coordinator, url: session.url, options: session.options)
-                    .frame(width: size.width, height: size.height)
-                    .position(x: geometry.size.width / 2, y: geometry.size.height / 2)
-                    .clipped()
-            }
-            .animation(.smooth(duration: 0.25), value: session.videoFormat)
+            video
 
             if session.isBuffering {
                 ProgressView().controlSize(.large).tint(.white)
             }
 
+            if let flash {
+                FlashBadge(symbol: flash.symbol, text: flash.text)
+                    .id(flash.id)
+                    .transition(.scale(scale: 0.85).combined(with: .opacity))
+            }
+
             controls
                 .opacity(controlsVisible ? 1 : 0)
-                .animation(.easeInOut(duration: 0.2), value: controlsVisible)
+                .allowsHitTesting(controlsVisible)
         }
+        .animation(.easeInOut(duration: 0.25), value: controlsVisible)
+        .animation(.spring(duration: 0.3), value: flash)
         .contentShape(.rect)
         .onContinuousHover { phase in
             if case .active = phase { showControls() }
         }
         .onTapGesture(count: 2) { toggleFullScreen() }
-        .onTapGesture { session.togglePlay(); showControls() }
+        .onTapGesture { togglePlay() }
         .focusable()
         .focusEffectDisabled()
         .focused($focused)
-        .onKeyPress(.space) { session.togglePlay(); showControls(); return .handled }
-        .onKeyPress(.leftArrow) { skip(-10); return .handled }
-        .onKeyPress(.rightArrow) { skip(10); return .handled }
-        .onKeyPress("f") { toggleFullScreen(); return .handled }
-        .onKeyPress(.escape) {
-            guard let window = NSApp.keyWindow else { return .ignored }
-            if window.styleMask.contains(.fullScreen) { window.toggleFullScreen(nil) } else { window.performClose(nil) }
-            return .handled
-        }
+        .onKeyPress(keys: [.space, .leftArrow, .rightArrow, .upArrow, .downArrow, .escape,
+                           "m", "i", "n", "f"], action: handleKey)
         .onAppear { focused = true; showControls() }
         .onChange(of: session.isPlaying) { showControls() }
         // Pas de curseur par-dessus le film quand les contrôles sont masqués.
@@ -132,81 +161,361 @@ private struct PlayerView: View {
         .onDisappear { NSCursor.unhide(); hideTask?.cancel() }
     }
 
+    private var video: some View {
+        GeometryReader { geometry in
+            let size = session.videoFormat.frame(in: geometry.size)
+            KSVideoPlayer(coordinator: session.coordinator, url: session.url, options: session.options)
+                .frame(width: size.width, height: size.height)
+                .position(x: geometry.size.width / 2, y: geometry.size.height / 2)
+                .clipped()
+        }
+        .animation(.smooth(duration: 0.25), value: session.videoFormat)
+    }
+
     // ── Contrôles ─────────────────────────────────────────────────────────
 
     private var controls: some View {
-        VStack(spacing: 0) {
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(session.target.title).font(.headline)
-                    if let code = session.target.episodeCode {
-                        Text([code, session.target.episodeName].compactMap { $0 }.joined(separator: " · "))
-                            .font(.subheadline).foregroundStyle(.secondary)
+        ZStack {
+            VStack(spacing: 0) {
+                LinearGradient(colors: [.black.opacity(0.6), .clear], startPoint: .top, endPoint: .bottom)
+                    .frame(height: 140)
+                Spacer()
+                LinearGradient(colors: [.clear, .black.opacity(0.65)], startPoint: .top, endPoint: .bottom)
+                    .frame(height: 200)
+            }
+            .allowsHitTesting(false)
+
+            VStack(spacing: 0) {
+                topBar
+                    .padding(.horizontal, 20)
+                    .padding(.top, 34)
+                HStack(alignment: .top) {
+                    Spacer()
+                    if showInfo {
+                        StreamInfoPanel(session: session, maxHeight: 520) {
+                            withAnimation(.smooth) { showInfo = false }
+                        }
+                        .transition(.move(edge: .trailing).combined(with: .opacity))
                     }
                 }
+                .padding(.horizontal, 20)
+                .padding(.top, 12)
                 Spacer()
-                optionsMenu
+                if session.isNearEnd, let next {
+                    HStack {
+                        Spacer()
+                        NextEpisodeCard(target: next) { playNext(next) }
+                    }
+                    .padding(.horizontal, 24)
+                    .padding(.bottom, 14)
+                    .transition(.move(edge: .trailing).combined(with: .opacity))
+                }
+                ControlBar(session: session, next: next, playNext: playNext,
+                           onInteract: showControls, toggleFullScreen: toggleFullScreen)
+                    .frame(maxWidth: 1000)
+                    .padding(.horizontal, 24)
+                    .padding(.bottom, 24)
+                    .onHover { pointerOverControls = $0; showControls() }
             }
-            .padding(.horizontal, 20)
-            .padding(.top, 36)
-            .padding(.bottom, 40)
-            .background(LinearGradient(colors: [.black.opacity(0.7), .clear], startPoint: .top, endPoint: .bottom))
+        }
+        .foregroundStyle(.white)
+        .animation(.smooth, value: showInfo)
+        .animation(.smooth, value: session.isNearEnd)
+    }
+
+    private var topBar: some View {
+        HStack(alignment: .center, spacing: 12) {
+            Button(action: close) {
+                Image(systemName: "xmark").font(.body.weight(.semibold)).frame(width: 30, height: 30)
+            }
+            .buttonStyle(.glass)
+            .buttonBorderShape(.circle)
+            .help("Fermer le lecteur (⌘W)")
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(session.target.title).font(.headline).lineLimit(1)
+                if let code = session.target.episodeCode {
+                    Text([code, session.target.episodeName].compactMap { $0 }.joined(separator: " · "))
+                        .font(.subheadline).foregroundStyle(.white.opacity(0.7)).lineLimit(1)
+                }
+            }
+            .shadow(radius: 6)
 
             Spacer()
 
-            if session.isNearEnd, let next {
-                HStack {
-                    Spacer()
+            GlassEffectContainer(spacing: 8) {
+                HStack(spacing: 8) {
                     Button {
-                        playNext(next)
+                        withAnimation(.smooth) { showInfo.toggle() }
                     } label: {
-                        Label("Épisode suivant · \(next.episodeCode ?? "")", systemImage: "forward.end.fill")
+                        Image(systemName: showInfo ? "info.circle.fill" : "info.circle").frame(width: 30, height: 30)
                     }
-                    .controlSize(.large)
-                    .buttonStyle(.borderedProminent)
+                    .help("Informations de lecture (I)")
+                    TracksMenu(session: session)
+                    Button(action: toggleFullScreen) {
+                        Image(systemName: "arrow.up.left.and.arrow.down.right").frame(width: 30, height: 30)
+                    }
+                    .help("Plein écran (F)")
                 }
-                .padding(.horizontal, 20)
-                .padding(.bottom, 12)
+                .buttonStyle(.glass)
+                .buttonBorderShape(.circle)
             }
-
-            VStack(spacing: 8) {
-                Slider(value: Binding(
-                    get: { scrubbing ? scrubPosition : session.position },
-                    set: { scrubPosition = $0 }),
-                       in: 0...max(session.duration, 1)) { editing in
-                    if editing {
-                        scrubPosition = session.position
-                    } else {
-                        session.seek(to: scrubPosition)
-                    }
-                    scrubbing = editing
-                    showControls()
-                }
-                .controlSize(.small)
-
-                HStack(spacing: 18) {
-                    Text(Self.time(scrubbing ? scrubPosition : session.position)).monospacedDigit()
-                    Spacer()
-                    Button { skip(-10) } label: { Image(systemName: "gobackward.10") }
-                    Button { session.togglePlay() } label: {
-                        Image(systemName: session.isPlaying ? "pause.fill" : "play.fill").font(.title)
-                    }
-                    Button { skip(10) } label: { Image(systemName: "goforward.10") }
-                    Spacer()
-                    Text("-" + Self.time(max(0, session.duration - session.position))).monospacedDigit()
-                }
-                .font(.title3)
-                .buttonStyle(.plain)
-            }
-            .padding(.horizontal, 20)
-            .padding(.top, 40)
-            .padding(.bottom, 20)
-            .background(LinearGradient(colors: [.clear, .black.opacity(0.75)], startPoint: .top, endPoint: .bottom))
         }
-        .foregroundStyle(.white)
     }
 
-    private var optionsMenu: some View {
+    // ── Actions ───────────────────────────────────────────────────────────
+
+    private func handleKey(_ press: KeyPress) -> KeyPress.Result {
+        let large = press.modifiers.contains(.shift)
+        switch press.key {
+        case .space: togglePlay()
+        case .leftArrow: skip(large ? -60 : -10)
+        case .rightArrow: skip(large ? 60 : 10)
+        case .upArrow: changeVolume(by: 0.1)
+        case .downArrow: changeVolume(by: -0.1)
+        case "m":
+            session.setMuted(!session.isMuted)
+            show(Flash(symbol: session.isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill"))
+        case "i": withAnimation(.smooth) { showInfo.toggle() }; showControls()
+        case "n":
+            guard let next else { return .ignored }
+            playNext(next)
+        case "f": toggleFullScreen()
+        case .escape:
+            guard let window = NSApp.keyWindow else { return .ignored }
+            if window.styleMask.contains(.fullScreen) { window.toggleFullScreen(nil) } else { window.performClose(nil) }
+        default: return .ignored
+        }
+        return .handled
+    }
+
+    private func togglePlay() {
+        session.togglePlay()
+        show(Flash(symbol: session.isPlaying ? "pause.fill" : "play.fill"))
+        showControls()
+    }
+
+    private func skip(_ seconds: TimeInterval) {
+        session.seek(to: min(max(0, session.position + seconds), max(session.duration, 0)))
+        show(Flash(symbol: seconds < 0 ? "gobackward" : "goforward", text: "\(Int(abs(seconds))) s"))
+        showControls()
+    }
+
+    private func changeVolume(by delta: Float) {
+        session.setVolume(session.volume + delta)
+        show(Flash(symbol: session.volume == 0 ? "speaker.slash.fill" : "speaker.wave.2.fill",
+                   text: "\(Int((session.volume * 100).rounded())) %"))
+    }
+
+    private func show(_ value: Flash) {
+        flash = value
+        Task {
+            try? await Task.sleep(for: .milliseconds(650))
+            if flash == value { flash = nil }
+        }
+    }
+
+    private func toggleFullScreen() {
+        NSApp.keyWindow?.toggleFullScreen(nil)
+    }
+
+    /// Affiche les contrôles, puis les masque après 3 s sans mouvement pendant la lecture
+    /// (jamais en pause ni sous le pointeur).
+    private func showControls() {
+        controlsVisible = true
+        hideTask?.cancel()
+        hideTask = Task {
+            try? await Task.sleep(for: .seconds(3))
+            guard !Task.isCancelled, session.isPlaying, !pointerOverControls else { return }
+            controlsVisible = false
+        }
+    }
+}
+
+// MARK: - Barre de contrôle
+
+private struct ControlBar: View {
+    let session: PlaybackSession
+    let next: StreamTarget?
+    let playNext: (StreamTarget) -> Void
+    let onInteract: () -> Void
+    let toggleFullScreen: () -> Void
+
+    var body: some View {
+        VStack(spacing: 10) {
+            Timeline(session: session, onInteract: onInteract)
+
+            HStack(spacing: 18) {
+                HStack(spacing: 14) {
+                    button("gobackward.10", help: "Reculer de 10 s (←)") {
+                        session.seek(to: max(0, session.position - 10))
+                    }
+                    Button {
+                        session.togglePlay()
+                    } label: {
+                        Image(systemName: session.isPlaying ? "pause.fill" : "play.fill")
+                            .font(.title)
+                            .contentTransition(.symbolEffect(.replace))
+                            .frame(width: 34)
+                    }
+                    .help("Lecture / pause (espace)")
+                    button("goforward.10", help: "Avancer de 10 s (→)") {
+                        session.seek(to: min(session.duration, session.position + 10))
+                    }
+                    if let next {
+                        button("forward.end.fill", help: "Épisode suivant · \(next.episodeCode ?? "") (N)") {
+                            playNext(next)
+                        }
+                    }
+                }
+
+                Text("\(Timecode.string(session.position)) / \(Timecode.string(session.duration))")
+                    .font(.callout)
+                    .monospacedDigit()
+                    .foregroundStyle(.white.opacity(0.8))
+
+                Spacer()
+
+                VolumeControl(session: session)
+
+                Menu {
+                    Picker("Vitesse", selection: Binding(get: { session.rate }, set: { session.setRate($0) })) {
+                        ForEach([0.75, 1, 1.25, 1.5, 2] as [Float], id: \.self) { rate in
+                            Text(rate == 1 ? "Normale" : "×\(rate.formatted())").tag(rate)
+                        }
+                    }
+                    .pickerStyle(.inline)
+                } label: {
+                    Text(session.rate == 1 ? "1×" : "\(session.rate.formatted())×")
+                        .font(.callout.weight(.semibold))
+                        .monospacedDigit()
+                }
+                .menuStyle(.button)
+                .menuIndicator(.hidden)
+                .fixedSize()
+                .help("Vitesse de lecture")
+            }
+            .buttonStyle(.plain)
+            .font(.title3)
+        }
+        .padding(.horizontal, 22)
+        .padding(.top, 14)
+        .padding(.bottom, 12)
+        .glassEffect(.regular.tint(.black.opacity(0.35)), in: .rect(cornerRadius: 24, style: .continuous))
+    }
+
+    private func button(_ symbol: String, help: String, action: @escaping () -> Void) -> some View {
+        Button(action: { action(); onInteract() }) {
+            Image(systemName: symbol)
+        }
+        .help(help)
+    }
+}
+
+/// Barre de progression : s'épaissit au survol, affiche l'instant visé, se déplace au clic
+/// ou au glisser. Le chapitre « fin d'épisode » est signalé par un repère discret.
+private struct Timeline: View {
+    let session: PlaybackSession
+    let onInteract: () -> Void
+
+    @State private var hoverX: CGFloat?
+    @State private var dragPosition: TimeInterval?
+
+    var body: some View {
+        GeometryReader { geometry in
+            let width = geometry.size.width
+            let duration = max(session.duration, 1)
+            let shown = dragPosition ?? session.position
+            let progress = CGFloat(min(max(shown / duration, 0), 1))
+            let active = hoverX != nil || dragPosition != nil
+            let height: CGFloat = active ? 8 : 5
+
+            ZStack(alignment: .leading) {
+                Capsule().fill(.white.opacity(0.22))
+                if let hoverX {
+                    Capsule().fill(.white.opacity(0.18))
+                        .frame(width: max(0, min(hoverX, width)))
+                }
+                Capsule().fill(.white)
+                    .frame(width: max(height, width * progress))
+                Circle().fill(.white)
+                    .frame(width: active ? 16 : 0, height: active ? 16 : 0)
+                    .shadow(radius: 3)
+                    .offset(x: width * progress - (active ? 8 : 0))
+            }
+            .frame(height: height)
+            .frame(maxHeight: .infinity)
+            .overlay(alignment: .topLeading) {
+                if let x = hoverX ?? dragPosition.map({ CGFloat($0 / duration) * width }) {
+                    Text(Timecode.string(Double(min(max(x / width, 0), 1)) * duration))
+                        .font(.caption.weight(.semibold))
+                        .monospacedDigit()
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .glassEffect(.regular, in: .capsule)
+                        .fixedSize()
+                        .position(x: min(max(x, 30), width - 30), y: -16)
+                }
+            }
+            .contentShape(.rect)
+            .onContinuousHover { phase in
+                switch phase {
+                case .active(let point): hoverX = point.x; onInteract()
+                case .ended: hoverX = nil
+                }
+            }
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { value in
+                        dragPosition = Double(min(max(value.location.x / width, 0), 1)) * duration
+                        hoverX = value.location.x
+                        onInteract()
+                    }
+                    .onEnded { value in
+                        session.seek(to: Double(min(max(value.location.x / width, 0), 1)) * duration)
+                        dragPosition = nil
+                    }
+            )
+            .animation(.snappy(duration: 0.15), value: active)
+        }
+        .frame(height: 18)
+        .pointerStyle(.link)
+    }
+}
+
+private struct VolumeControl: View {
+    let session: PlaybackSession
+
+    private var symbol: String {
+        if session.isMuted || session.volume == 0 { return "speaker.slash.fill" }
+        return session.volume < 0.34 ? "speaker.wave.1.fill" : session.volume < 0.67 ? "speaker.wave.2.fill" : "speaker.wave.3.fill"
+    }
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Button {
+                session.setMuted(!session.isMuted)
+            } label: {
+                Image(systemName: symbol)
+                    .contentTransition(.symbolEffect(.replace))
+                    .frame(width: 26)
+            }
+            .help("Couper le son (M)")
+            Slider(value: Binding(get: { Double(session.isMuted ? 0 : session.volume) },
+                                  set: { session.setVolume(Float($0)) }),
+                   in: 0...1)
+                .controlSize(.mini)
+                .tint(.white)
+                .frame(width: 90)
+        }
+    }
+}
+
+/// Pistes audio, sous-titres et format d'image.
+private struct TracksMenu: View {
+    let session: PlaybackSession
+
+    var body: some View {
         Menu {
             Section("Audio") {
                 ForEach(session.audioTracks, id: \.trackID) { track in
@@ -233,40 +542,59 @@ private struct PlayerView: View {
                 }
             }
         } label: {
-            Image(systemName: "captions.bubble").font(.title3)
+            Image(systemName: "captions.bubble").frame(width: 30, height: 30)
         }
-        .menuStyle(.button)
-        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
         .fixedSize()
         .help("Audio, sous-titres et image")
     }
+}
 
-    // ── Actions ───────────────────────────────────────────────────────────
+// MARK: - Éléments ponctuels
 
-    private func skip(_ seconds: TimeInterval) {
-        session.seek(to: min(max(0, session.position + seconds), session.duration))
-        showControls()
-    }
+private struct FlashBadge: View {
+    let symbol: String
+    let text: String?
 
-    private func toggleFullScreen() {
-        NSApp.keyWindow?.toggleFullScreen(nil)
-    }
-
-    /// Affiche les contrôles, puis les masque après 3 s de lecture sans activité.
-    private func showControls() {
-        controlsVisible = true
-        hideTask?.cancel()
-        hideTask = Task {
-            try? await Task.sleep(for: .seconds(3))
-            guard !Task.isCancelled, session.isPlaying, !scrubbing else { return }
-            controlsVisible = false
+    var body: some View {
+        VStack(spacing: 6) {
+            Image(systemName: symbol).font(.system(size: 34, weight: .semibold))
+            if let text { Text(text).font(.callout.weight(.semibold)).monospacedDigit() }
         }
+        .foregroundStyle(.white)
+        .frame(width: 104, height: 104)
+        .glassEffect(.regular.tint(.black.opacity(0.3)), in: .circle)
     }
+}
 
-    private static func time(_ seconds: TimeInterval) -> String {
-        guard seconds.isFinite else { return "0:00" }
-        let total = Int(seconds)
-        let h = total / 3600, m = total / 60 % 60, s = total % 60
-        return h > 0 ? String(format: "%d:%02d:%02d", h, m, s) : String(format: "%d:%02d", m, s)
+private struct NextEpisodeCard: View {
+    let target: StreamTarget
+    let play: () -> Void
+
+    var body: some View {
+        Button(action: play) {
+            HStack(spacing: 14) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("ÉPISODE SUIVANT")
+                        .font(.caption2.weight(.bold))
+                        .tracking(1)
+                        .foregroundStyle(.white.opacity(0.7))
+                    Text([target.episodeCode, target.episodeName].compactMap { $0 }.joined(separator: " · "))
+                        .font(.headline)
+                        .lineLimit(1)
+                }
+                Image(systemName: "play.fill")
+                    .font(.title3)
+                    .frame(width: 40, height: 40)
+                    .background(.white, in: .circle)
+                    .foregroundStyle(.black)
+            }
+            .padding(.leading, 18)
+            .padding(.trailing, 10)
+            .padding(.vertical, 10)
+            .glassEffect(.regular.tint(.black.opacity(0.35)), in: .capsule)
+        }
+        .buttonStyle(.plain)
+        .help("Lire l'épisode suivant (N)")
     }
 }

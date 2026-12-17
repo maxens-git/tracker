@@ -134,10 +134,15 @@ struct TMDBShow: Decodable, Identifiable, Equatable {
     let status: String?
     /// Titre en VO (recherche des sources).
     let originalName: String?
+    /// Prochain et dernier épisodes diffusés : désignent la saison en cours de diffusion.
+    let nextEpisodeToAir: TMDBEpisodeReference?
+    let lastEpisodeToAir: TMDBEpisodeReference?
 
     enum CodingKeys: String, CodingKey {
         case id, name, overview, genres, seasons, status
         case originalName = "original_name"
+        case nextEpisodeToAir = "next_episode_to_air"
+        case lastEpisodeToAir = "last_episode_to_air"
         case posterPath = "poster_path"
         case backdropPath = "backdrop_path"
         case firstAirDate = "first_air_date"
@@ -151,6 +156,19 @@ struct TMDBShow: Decodable, Identifiable, Equatable {
     var isEnded: Bool {
         guard let status else { return false }
         return status == "Ended" || status == "Canceled"
+    }
+}
+
+/// Épisode désigné par la fiche d'une série (`next_episode_to_air`, `last_episode_to_air`).
+struct TMDBEpisodeReference: Decodable, Equatable {
+    let seasonNumber: Int
+    let episodeNumber: Int
+    let airDate: String?
+
+    enum CodingKeys: String, CodingKey {
+        case seasonNumber = "season_number"
+        case episodeNumber = "episode_number"
+        case airDate = "air_date"
     }
 }
 
