@@ -53,8 +53,11 @@ struct StatsView: View {
                     }
                 }
                 .padding(Metrics.margin)
+                // Pleine largeur même vide : sinon les messages superposés passent à un mot par ligne.
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .overlay {
             if viewModel.stats == nil {
                 if viewModel.isLoading {
@@ -98,7 +101,7 @@ private struct KeyFigures: View {
     let runtime: String
 
     var body: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 180), spacing: 16)], spacing: 16) {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 16), count: 4), spacing: 16) {
             tile("Films vus", value: stats.moviesSeenCount.formatted(), detail: stats.moviesWatchCount.map { "\($0) visionnages" },
                  symbol: "film", tint: SeriesColor.movies)
             tile("Séries vues", value: stats.showsSeenCount.formatted(), detail: nil, symbol: "tv", tint: .purple)
@@ -123,6 +126,18 @@ private struct KeyFigures: View {
                     .contentTransition(.numericText())
                 Text(detail ?? " ").font(.caption).foregroundStyle(.secondary)
             }
+        }
+    }
+}
+
+private struct LegendDot: View {
+    let color: Color
+    let label: String
+
+    var body: some View {
+        HStack(spacing: 5) {
+            Circle().fill(color).frame(width: 8, height: 8)
+            Text(label).font(.callout).foregroundStyle(.secondary)
         }
     }
 }
@@ -158,8 +173,10 @@ private struct ActivityChart: View {
     var body: some View {
         Card {
             VStack(alignment: .leading, spacing: 14) {
-                HStack(alignment: .firstTextBaseline) {
+                HStack(alignment: .firstTextBaseline, spacing: 14) {
                     Text(title).font(.title3.bold())
+                    LegendDot(color: SeriesColor.movies, label: "Films")
+                    LegendDot(color: SeriesColor.episodes, label: "Épisodes")
                     Spacer()
                     if let bar = selectedBar {
                         Text("\(bar.label) · \(bar.movies) films · \(bar.episodes) épisodes")
@@ -181,7 +198,7 @@ private struct ActivityChart: View {
                         .opacity(dimmed ? 0.35 : 1)
                 }
                 .chartForegroundStyleScale(["Films": SeriesColor.movies, "Épisodes": SeriesColor.episodes])
-                .chartLegend(position: .top, alignment: .leading)
+                .chartLegend(.hidden)
                 .chartXSelection(value: $selected)
                 .chartXAxis {
                     AxisMarks { _ in
@@ -224,20 +241,30 @@ private struct GenresCard: View {
                 if genres.isEmpty {
                     Text("Pas encore assez de titres dans cette liste.").foregroundStyle(.secondary)
                 } else {
-                    Chart(genres.prefix(10)) { genre in
-                        BarMark(x: .value("Titres", genre.count), y: .value("Genre", genre.name))
-                            .foregroundStyle(SeriesColor.movies)
-                            .cornerRadius(3)
-                            .annotation(position: .trailing, spacing: 6) {
+                    let top = Array(genres.prefix(10))
+                    let maxCount = max(top.map(\.count).max() ?? 1, 1)
+                    Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 10) {
+                        ForEach(top) { genre in
+                            GridRow {
+                                Text(genre.name)
+                                    .font(.callout)
+                                    .lineLimit(1)
+                                    .gridColumnAlignment(.trailing)
+                                GeometryReader { geometry in
+                                    Capsule()
+                                        .fill(SeriesColor.movies)
+                                        .frame(width: max(4, geometry.size.width * CGFloat(genre.count) / CGFloat(maxCount)))
+                                        .frame(maxHeight: .infinity)
+                                }
+                                .frame(height: 10)
                                 Text("\(genre.count) · \(genre.percentage) %")
-                                    .font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                                    .font(.callout)
+                                    .monospacedDigit()
+                                    .foregroundStyle(.secondary)
+                                    .gridColumnAlignment(.trailing)
                             }
+                        }
                     }
-                    .chartXAxis(.hidden)
-                    .chartYAxis {
-                        AxisMarks { _ in AxisValueLabel().font(.callout) }
-                    }
-                    .frame(height: CGFloat(min(genres.count, 10)) * 30 + 10)
                 }
             }
         }

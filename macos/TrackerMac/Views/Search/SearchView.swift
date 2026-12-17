@@ -25,6 +25,8 @@ struct SearchView: View {
                 }
             }
             .padding(Metrics.margin)
+            // Pleine largeur même vide : sinon les messages superposés passent à un mot par ligne.
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .overlay { placeholder }
         .navigationTitle("Recherche")

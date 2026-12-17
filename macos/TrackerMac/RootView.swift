@@ -35,6 +35,14 @@ struct RootView: View {
         .toolbarVisibility(launcher.isPresented ? .hidden : .automatic, for: .windowToolbar)
         .task { await loadRemoteSettings() }
         .task { await lists.load() }
+        #if DEBUG
+        .task {
+            // Après la restauration d'état de la fenêtre, qui rétablirait la section précédente.
+            guard let section = DebugSnapshot.initialSection else { return }
+            try? await Task.sleep(for: .milliseconds(500))
+            selection = section
+        }
+        #endif
         .onChange(of: selection) { path = NavigationPath() }
         .focusedSceneValue(\.sidebarSelection, $selection)
     }

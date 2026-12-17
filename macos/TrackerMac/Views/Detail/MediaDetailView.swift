@@ -235,9 +235,7 @@ private struct WatchControls: View {
                         .padding(.horizontal, 10)
                         .padding(.vertical, 2)
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(.white)
-                .foregroundStyle(.black)
+                .buttonStyle(PlayButtonStyle())
                 .keyboardShortcut(.return, modifiers: .command)
                 .help("Lecture en un clic : la meilleure source en cache AllDebrid (⌘↩)")
 

@@ -41,6 +41,7 @@ struct HomeView: View {
                 MediaShelf(title: "Séries populaires", results: visible(viewModel.popularShows), isSeen: viewModel.isSeen)
             }
             .padding(.bottom, 40)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .ignoresSafeArea(edges: .top)
         .overlay {
@@ -186,9 +187,7 @@ private struct HeroCarousel: View {
                     } label: {
                         Label("Regarder", systemImage: "play.fill").padding(.horizontal, 8)
                     }
-                    .buttonStyle(.borderedProminent)
-                    .tint(.white)
-                    .foregroundStyle(.black)
+                    .buttonStyle(PlayButtonStyle())
                 }
                 NavigationLink(value: MediaRoute(tmdbId: item.id, type: item.mediaType)) {
                     Label("Plus d'infos", systemImage: "info.circle").padding(.horizontal, 6)

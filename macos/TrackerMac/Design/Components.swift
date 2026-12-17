@@ -287,6 +287,28 @@ struct Card<Content: View>: View {
     }
 }
 
+// MARK: - Boutons
+
+/// Bouton principal « Regarder » sur une image : capsule blanche, texte noir.
+struct PlayButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+    @State private var hovering = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.headline)
+            .foregroundStyle(.black)
+            .padding(.horizontal, 18)
+            .padding(.vertical, 9)
+            .background(.white.opacity(configuration.isPressed ? 0.75 : hovering ? 0.92 : 1), in: .capsule)
+            .shadow(color: .black.opacity(0.3), radius: 8, y: 3)
+            .scaleEffect(configuration.isPressed ? 0.97 : 1)
+            .opacity(isEnabled ? 1 : 0.5)
+            .onHover { hovering = $0 }
+            .animation(.snappy(duration: 0.12), value: configuration.isPressed)
+    }
+}
+
 // MARK: - Étiquettes
 
 /// Étiquettes d'une release (2160p, HDR, VF…).

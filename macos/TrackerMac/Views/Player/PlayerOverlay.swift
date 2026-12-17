@@ -99,7 +99,13 @@ private struct PlayerView: View {
 
     @State private var controlsVisible = true
     @State private var pointerOverControls = false
-    @State private var hideTask: Task<Void, Never>?
+    /// Minuteur de masquage, hors état SwiftUI : le relancer à chaque mouvement de souris
+    /// ne doit pas redessiner le lecteur (les menus ouverts en devenaient capricieux).
+    @State private var hider = Hider()
+
+    @MainActor private final class Hider {
+        var task: Task<Void, Never>?
+    }
     @State private var flash: Flash?
     @AppStorage("player.streamInfo") private var showInfo = false
     @FocusState private var focused: Bool
@@ -113,7 +119,12 @@ private struct PlayerView: View {
 
     var body: some View {
         ZStack {
+            // Clic : lecture / pause ; double clic : plein écran. Uniquement sur la vidéo,
+            // pour que les boutons et menus réagissent immédiatement.
             video
+                .contentShape(.rect)
+                .onTapGesture(count: 2) { toggleFullScreen() }
+                .onTapGesture { togglePlay() }
 
             if session.isBuffering {
                 ProgressView().controlSize(.large).tint(.white)
@@ -131,12 +142,9 @@ private struct PlayerView: View {
         }
         .animation(.easeInOut(duration: 0.25), value: controlsVisible)
         .animation(.spring(duration: 0.3), value: flash)
-        .contentShape(.rect)
         .onContinuousHover { phase in
             if case .active = phase { showControls() }
         }
-        .onTapGesture(count: 2) { toggleFullScreen() }
-        .onTapGesture { togglePlay() }
         .focusable()
         .focusEffectDisabled()
         .focused($focused)
@@ -148,7 +156,7 @@ private struct PlayerView: View {
         .onChange(of: controlsVisible) { _, visible in
             if visible { NSCursor.unhide() } else { NSCursor.hide() }
         }
-        .onDisappear { NSCursor.unhide(); hideTask?.cancel() }
+        .onDisappear { NSCursor.unhide(); hider.task?.cancel() }
     }
 
     private var video: some View {
@@ -205,7 +213,10 @@ private struct PlayerView: View {
                     .frame(maxWidth: 1000)
                     .padding(.horizontal, 24)
                     .padding(.bottom, 24)
-                    .onHover { pointerOverControls = $0; showControls() }
+                    .onHover { hovering in
+                        if pointerOverControls != hovering { pointerOverControls = hovering }
+                        showControls()
+                    }
             }
         }
         .foregroundStyle(.white)
@@ -315,9 +326,9 @@ private struct PlayerView: View {
     /// Affiche les contrôles, puis les masque après 3 s sans mouvement pendant la lecture
     /// (jamais en pause ni sous le pointeur).
     private func showControls() {
-        controlsVisible = true
-        hideTask?.cancel()
-        hideTask = Task {
+        if !controlsVisible { controlsVisible = true }
+        hider.task?.cancel()
+        hider.task = Task {
             try? await Task.sleep(for: .seconds(3))
             guard !Task.isCancelled, session.isPlaying, !pointerOverControls else { return }
             controlsVisible = false

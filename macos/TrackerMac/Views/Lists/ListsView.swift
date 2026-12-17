@@ -26,6 +26,8 @@ struct ListsView: View {
                 section("Mes listes", model.lists.filter { !$0.isSystem })
             }
             .padding(Metrics.margin)
+            // Pleine largeur même vide : sinon les messages superposés passent à un mot par ligne.
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .overlay {
             if model.isLoading && model.lists.isEmpty {

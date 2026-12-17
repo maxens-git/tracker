@@ -24,6 +24,13 @@ struct ReleaseCalendarView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 32) {
+                Picker("Affichage", selection: $mode) {
+                    Text("Agenda").tag(Mode.agenda)
+                    Text("Mois").tag(Mode.month)
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .fixedSize()
                 switch mode {
                 case .agenda: agenda
                 case .month: MonthGrid(month: $month, items: viewModel.items)
@@ -36,6 +43,8 @@ struct ReleaseCalendarView: View {
                 }
             }
             .padding(Metrics.margin)
+            // Pleine largeur même vide : sinon les messages superposés passent à un mot par ligne.
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .overlay {
             if viewModel.isLoading && viewModel.items.isEmpty && viewModel.pendingItems.isEmpty {
@@ -49,13 +58,6 @@ struct ReleaseCalendarView: View {
         }
         .navigationTitle("Sorties")
         .toolbar {
-            ToolbarItem(placement: .principal) {
-                Picker("Affichage", selection: $mode) {
-                    Label("Agenda", systemImage: "list.bullet").tag(Mode.agenda)
-                    Label("Mois", systemImage: "calendar").tag(Mode.month)
-                }
-                .pickerStyle(.segmented)
-            }
             ToolbarItem {
                 Button("Actualiser", systemImage: "arrow.clockwise") {
                     Task { await viewModel.load(forceRefresh: true) }

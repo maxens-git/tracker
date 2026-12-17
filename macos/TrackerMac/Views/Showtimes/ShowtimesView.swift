@@ -29,6 +29,8 @@ struct ShowtimesView: View {
                 content
             }
             .padding(Metrics.margin)
+            // Pleine largeur même vide : sinon les messages superposés passent à un mot par ligne.
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .navigationTitle("Séances")
         .toolbar {
