@@ -8,7 +8,7 @@ namespace Tracker.Services;
 
 /// <summary>
 /// Streaming d'un torrent débridé + reprise de lecture synchronisée entre clients.
-/// Au-delà de <see cref="SeenThreshold"/> de la durée, le film/l'épisode est loggé comme vu
+/// Dans la zone de fin (<see cref="EndWindowSeconds"/>), le film/l'épisode est loggé comme vu
 /// (une seule fois par lecture : voir <see cref="PlaybackProgress.CompletedAt"/>).
 /// </summary>
 public partial class PlaybackService(
@@ -27,8 +27,16 @@ public partial class PlaybackService(
     /// <summary>Nombre maximal de sources essayées par la lecture automatique (chaque essai = un aller-retour AllDebrid).</summary>
     private const int AutoPlayAttempts = 6;
 
-    /// <summary>Part de la durée à partir de laquelle on considère le média vu.</summary>
-    public const double SeenThreshold = 0.9;
+    /// <summary>
+    /// Zone de fin (générique) : 4 % de la durée, entre 1 et 5 minutes. Le média est marqué vu
+    /// en y entrant, au moment même où les lecteurs proposent l'épisode suivant (même règle
+    /// côté clients : PlaybackSession.endWindow, player-overlay endWindow).
+    /// </summary>
+    public static double EndWindowSeconds(double durationSeconds) => Math.Clamp(durationSeconds * 0.04, 60, 300);
+
+    /// <summary>Vrai dans la zone de fin.</summary>
+    public static bool IsInEndWindow(double positionSeconds, double durationSeconds) =>
+        durationSeconds > 0 && durationSeconds - positionSeconds <= EndWindowSeconds(durationSeconds);
 
     /// <summary>En dessous de cette part, une lecture d'un média déjà terminé est une nouvelle lecture.</summary>
     private const double RestartThreshold = 0.5;
@@ -93,7 +101,7 @@ public partial class PlaybackService(
         progress.UpdatedAt = DateTime.UtcNow;
 
         bool markedSeen = false;
-        if (progress.CompletedAt == null && ratio >= SeenThreshold)
+        if (progress.CompletedAt == null && IsInEndWindow(dto.PositionSeconds, dto.DurationSeconds))
         {
             await LogWatch(dto, mediaType, season, episode, cancellationToken);
             progress.CompletedAt = DateTime.UtcNow;

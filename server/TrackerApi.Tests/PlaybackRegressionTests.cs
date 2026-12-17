@@ -45,12 +45,12 @@ public class PlaybackRegressionTests
     }
 
     [Fact]
-    public async Task CrossingNinetyPercentLogsExactlyOneMovieWatch()
+    public async Task EnteringTheEndWindowLogsExactlyOneMovieWatch()
     {
         await using var db = new TestDatabase();
         var service = Service(db);
 
-        var first = await service.Save(Movie(5500), default);
+        var first = await service.Save(Movie(5800), default);
         var again = await service.Save(Movie(5900), default);
 
         Assert.True(first.MarkedSeen);
@@ -63,14 +63,33 @@ public class PlaybackRegressionTests
     }
 
     [Fact]
+    public async Task EpisodeIsMarkedSeenOnlyInTheEndWindow()
+    {
+        await using var db = new TestDatabase();
+        var service = Service(db);
+
+        // 45 min : zone de fin = 4 % = 108 s. À 90 % (4 min 30 restantes), pas encore vu.
+        var ninetyPercent = await service.Save(Episode(1, 1, 2430, duration: 2700), default);
+        var beforeWindow = await service.Save(Episode(1, 1, 2590, duration: 2700), default);
+        var inWindow = await service.Save(Episode(1, 1, 2600, duration: 2700), default);
+
+        Assert.False(ninetyPercent.MarkedSeen);
+        Assert.False(beforeWindow.MarkedSeen);
+        Assert.True(inWindow.MarkedSeen);
+        // Bornes : au moins 1 minute (épisode court), au plus 5 minutes (film long).
+        Assert.Equal(60, PlaybackService.EndWindowSeconds(1200));
+        Assert.Equal(300, PlaybackService.EndWindowSeconds(10800));
+    }
+
+    [Fact]
     public async Task RestartingAFinishedMovieCountsARewatch()
     {
         await using var db = new TestDatabase();
         var service = Service(db);
 
-        await service.Save(Movie(5500), default);
+        await service.Save(Movie(5800), default);
         var restarted = await service.Save(Movie(30), default);
-        var finishedAgain = await service.Save(Movie(5600), default);
+        var finishedAgain = await service.Save(Movie(5850), default);
 
         Assert.False(restarted.Progress.Completed);
         Assert.True(finishedAgain.MarkedSeen);
@@ -83,7 +102,7 @@ public class PlaybackRegressionTests
         await using var db = new TestDatabase();
         var service = Service(db);
 
-        await service.Save(Episode(1, 1, 2300), default);
+        await service.Save(Episode(1, 1, 2320), default);
         await service.Save(Episode(1, 2, 600), default);
 
         var seen = await db.Context.UserEpisodes.Where(e => e.Seen).ToListAsync();

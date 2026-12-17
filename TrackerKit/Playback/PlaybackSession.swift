@@ -71,8 +71,10 @@ enum VideoFormat: String, CaseIterable, Identifiable {
 final class PlaybackSession: Identifiable {
     /// Intervalle d'enregistrement de la position pendant la lecture.
     private static let saveInterval: TimeInterval = 10
-    /// « Épisode suivant » apparaît sur la fin de l'épisode (générique).
-    private static let nextEpisodeWindow: TimeInterval = 90
+    /// Zone de fin (générique) : 4 % de la durée, entre 1 et 5 minutes. Même règle que le
+    /// serveur (PlaybackService.EndWindowSeconds) : l'épisode y est marqué vu et le lecteur
+    /// propose l'épisode suivant au même moment.
+    static func endWindow(duration: TimeInterval) -> TimeInterval { min(max(duration * 0.04, 60), 300) }
 
     let id = UUID()
     let url: URL
@@ -316,9 +318,12 @@ final class PlaybackSession: Identifiable {
         // Idem pour la piste audio choisie par défaut à l'ouverture du fichier.
         let audioID = audioTracks.first(where: { $0.isEnabled })?.trackID
         if audioID != selectedAudioID { selectedAudioID = audioID }
-        let nearEnd = total - current <= Self.nextEpisodeWindow
+        let nearEnd = total - current <= Self.endWindow(duration: total)
+        let enteredEnd = nearEnd && !isNearEnd
         if nearEnd != isNearEnd { isNearEnd = nearEnd }
-        if Date().timeIntervalSince(lastSave) >= Self.saveInterval { save() }
+        // Entrée dans la zone de fin : enregistrement immédiat, pour que « vu » arrive en
+        // même temps que la proposition d'épisode suivant (et pas jusqu'à 10 s plus tard).
+        if enteredEnd || Date().timeIntervalSince(lastSave) >= Self.saveInterval { save() }
     }
 
     /// Sélectionne le sous-titre préféré dès que les pistes intégrées sont connues.

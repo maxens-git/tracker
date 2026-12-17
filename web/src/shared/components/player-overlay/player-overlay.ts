@@ -12,8 +12,14 @@ import { ReleaseTags } from '../release-tags/release-tags';
 
 /** Intervalle d'enregistrement de la position pendant la lecture. */
 const SAVE_INTERVAL_MS = 10_000;
-/** Le bouton « Épisode suivant » apparaît sur la fin de l'épisode (générique). */
-const NEXT_EPISODE_WINDOW_S = 90;
+/**
+ * Zone de fin (générique) : 4 % de la durée, entre 1 et 5 minutes. Même règle que le serveur
+ * (PlaybackService.EndWindowSeconds) : l'épisode y est marqué vu et « Épisode suivant » apparaît
+ * au même moment.
+ */
+export function endWindow(duration: number): number {
+  return Math.min(Math.max(duration * 0.04, 60), 300);
+}
 /** Compte à rebours avant l'épisode suivant, une fois l'épisode terminé. */
 const AUTO_NEXT_SECONDS = 8;
 /** Les commandes se masquent après ce délai sans mouvement de souris pendant la lecture. */
@@ -685,8 +691,12 @@ export class PlayerOverlay {
     this.position.set(this.offset() + video.currentTime);
     this.updateBuffered();
     const duration = this.duration();
-    this.nearEnd.set(duration > 0 && duration - this.position() <= NEXT_EPISODE_WINDOW_S);
-    if (Date.now() - this.lastSavedAt >= SAVE_INTERVAL_MS) this.saveNow();
+    const nearEnd = duration > 0 && duration - this.position() <= endWindow(duration);
+    // Entrée dans la zone de fin : enregistrement immédiat, pour que « vu » arrive avec
+    // la proposition d'épisode suivant.
+    const enteredEnd = nearEnd && !this.nearEnd();
+    this.nearEnd.set(nearEnd);
+    if (enteredEnd || Date.now() - this.lastSavedAt >= SAVE_INTERVAL_MS) this.saveNow();
   }
 
   updateBuffered() {
