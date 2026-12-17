@@ -10,8 +10,9 @@ public record TrackedMedia(int Id, int TmdbId, MediaType MediaType, string Title
 /// <summary>
 /// Le suivi des sorties n'est plus un choix manuel : on suit automatiquement les
 /// médias de la watchlist qui n'étaient pas encore sortis au moment de leur ajout
-/// (date de sortie postérieure à la date d'ajout, ou pas encore annoncée). Un média
-/// déjà sorti quand on l'ajoute n'a pas de « sortie » à attendre.
+/// (date de sortie postérieure à la date d'ajout, ou pas encore annoncée), ainsi que
+/// les séries encore diffusées (nouveaux épisodes à venir). Un film ou une série
+/// terminée déjà sortis quand on les ajoute n'ont pas de « sortie » à attendre.
 /// </summary>
 public class ReleaseTrackingService(ApiDbContext context, TmdbReleaseService tmdb, ILogger<ReleaseTrackingService> logger)
 {
@@ -59,7 +60,11 @@ public class ReleaseTrackingService(ApiDbContext context, TmdbReleaseService tmd
 
         // Média supprimé de TMDB : rien à attendre, on le considère comme sorti le jour
         // de son ajout pour l'exclure du suivi sans le revérifier chaque jour.
-        item.ReleaseDate = lookup.Found ? lookup.Date : DateOnly.FromDateTime(item.AddedAt);
+        // Série encore diffusée : sa première diffusion est passée, mais de nouveaux épisodes
+        // arrivent. Date laissée inconnue pour qu'elle soit suivie (et revérifiée chaque jour).
+        item.ReleaseDate = !lookup.Found ? DateOnly.FromDateTime(item.AddedAt)
+            : lookup.StillAiring ? null
+            : lookup.Date;
         item.ReleaseDateCheckedAt = DateTime.UtcNow;
         return true;
     }

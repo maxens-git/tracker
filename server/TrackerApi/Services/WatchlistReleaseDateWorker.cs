@@ -8,7 +8,7 @@ namespace Tracker.Services;
 /// Résout en tâche de fond la date de sortie TMDB des éléments de la watchlist, dont
 /// dépend le suivi automatique des sorties (<see cref="ReleaseTrackingService"/>).
 /// Les éléments jamais résolus sont traités au plus vite ; ceux dont la date n'est pas
-/// encore annoncée sont revérifiés une fois par jour.
+/// encore annoncée, et toutes les séries, sont revérifiés une fois par jour.
 /// </summary>
 public class WatchlistReleaseDateWorker(
     IServiceScopeFactory scopeFactory,
@@ -50,7 +50,10 @@ public class WatchlistReleaseDateWorker(
         DateTime recheckBefore = DateTime.UtcNow - UnknownDateRecheck;
         List<MediaListItem> pending = await tracking.WatchlistItems()
             .Where(i => i.ReleaseDateCheckedAt == null
-                || (i.ReleaseDate == null && i.ReleaseDateCheckedAt < recheckBefore))
+                || (i.ReleaseDate == null && i.ReleaseDateCheckedAt < recheckBefore)
+                // Séries : revérifiées chaque jour, une série terminée pouvant être renouvelée
+                // (et pour rattraper celles résolues avant la prise en compte des séries en cours).
+                || (i.MediaType == MediaType.Show && i.ReleaseDateCheckedAt < recheckBefore))
             .OrderBy(i => i.ReleaseDateCheckedAt != null)
             .ThenByDescending(i => i.AddedAt)
             .Take(BatchSize)

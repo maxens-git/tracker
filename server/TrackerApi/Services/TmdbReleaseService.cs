@@ -77,8 +77,24 @@ public class TmdbReleaseService(HttpClient http, ApiDbContext context, IConfigur
 
         await using Stream stream = await response.Content.ReadAsStreamAsync(cancellationToken);
         using JsonDocument doc = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
-        return new ReleaseDateLookup(true,
-            ReadDate(doc.RootElement, mediaType == MediaType.Movie ? "release_date" : "first_air_date"));
+        JsonElement root = doc.RootElement;
+        if (mediaType == MediaType.Movie)
+            return new ReleaseDateLookup(true, ReadDate(root, "release_date"));
+        return new ReleaseDateLookup(true, ReadDate(root, "first_air_date"), IsStillAiring(root));
+    }
+
+    /// <summary>
+    /// Série encore diffusée ou renouvelée : prochain épisode annoncé, production en cours
+    /// ou statut « Returning Series » / « In Production » / « Planned ». Ses nouveaux
+    /// épisodes restent à attendre, même si elle a débuté bien avant son ajout.
+    /// </summary>
+    private static bool IsStillAiring(JsonElement show)
+    {
+        if (show.TryGetProperty("next_episode_to_air", out JsonElement next) && next.ValueKind == JsonValueKind.Object)
+            return true;
+        if (show.TryGetProperty("in_production", out JsonElement inProduction) && inProduction.ValueKind == JsonValueKind.True)
+            return true;
+        return ReadString(show, "status") is "Returning Series" or "In Production" or "Planned" or "Pilot";
     }
 
     private async Task<List<ReleaseCandidate>> GetMovieReleases(
@@ -286,4 +302,5 @@ public class TmdbReleaseService(HttpClient http, ApiDbContext context, IConfigur
             : null;
 }
 
-public record ReleaseDateLookup(bool Found, DateOnly? Date);
+/// <param name="StillAiring">Série encore diffusée ou renouvelée (toujours <c>false</c> pour un film).</param>
+public record ReleaseDateLookup(bool Found, DateOnly? Date, bool StillAiring = false);

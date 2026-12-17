@@ -266,6 +266,48 @@ public class ReleaseRegressionTests
     }
 
     [Fact]
+    public async Task ShowStillAiringWhenAddedIsTrackedAndOlderShowsAreRechecked()
+    {
+        await using var db = new TestDatabase();
+        db.Context.Settings.Add(NotificationSettings());
+        // Série en cours ajoutée aujourd'hui (première diffusion en 2015), série terminée,
+        // et série en cours déjà résolue avec l'ancienne règle (non suivie) il y a deux jours.
+        MediaListItem airing = await Track(db.Context, 50, MediaType.Show, "En cours", null, DateTime.UtcNow);
+        MediaListItem ended = await Track(db.Context, 51, MediaType.Show, "Terminée", null, DateTime.UtcNow);
+        MediaListItem stale = await Track(db.Context, 52, MediaType.Show, "Ancienne", new DateOnly(2015, 1, 1),
+            DateTime.UtcNow.AddDays(-10));
+        airing.ReleaseDateCheckedAt = null;
+        ended.ReleaseDateCheckedAt = null;
+        stale.ReleaseDateCheckedAt = DateTime.UtcNow.AddDays(-2);
+        await db.Context.SaveChangesAsync();
+        Assert.False(ReleaseTrackingService.IsTracked(stale));
+
+        using var tmdb = new HttpClient(new StubHandler((request, _) => request.RequestUri!.AbsolutePath switch
+        {
+            var p when p.EndsWith("/tv/50") => Json(new
+            {
+                first_air_date = "2015-01-01", status = "Returning Series", in_production = true,
+                next_episode_to_air = new { season_number = 4, episode_number = 3, air_date = "2099-01-08" }
+            }),
+            var p when p.EndsWith("/tv/51") => Json(new { first_air_date = "2015-01-01", status = "Ended", in_production = false }),
+            var p when p.EndsWith("/tv/52") => Json(new { first_air_date = "2015-01-01", status = "Returning Series" }),
+            _ => new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)
+        }));
+        using var ntfy = new HttpClient(new StubHandler((_, _) => new HttpResponseMessage(HttpStatusCode.OK)));
+        using var provider = WorkerServices(db.Context, tmdb, ntfy);
+        var worker = new WatchlistReleaseDateWorker(provider.GetRequiredService<IServiceScopeFactory>(), NullLogger<WatchlistReleaseDateWorker>.Instance);
+
+        Assert.Equal(3, await worker.ResolvePending(CancellationToken.None));
+
+        var tracked = (await Tracking(db.Context).GetTracked()).Select(t => t.TmdbId).ToHashSet();
+        Assert.Contains(50, tracked);
+        Assert.Contains(52, tracked);
+        Assert.DoesNotContain(51, tracked);
+        // Tout vient d'être vérifié : rien à revoir avant demain.
+        Assert.Equal(0, await worker.ResolvePending(CancellationToken.None));
+    }
+
+    [Fact]
     public async Task AddingToWatchlistResolvesTheReleaseDateImmediately()
     {
         await using var db = new TestDatabase();
