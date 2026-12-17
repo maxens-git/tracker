@@ -25,6 +25,7 @@ web/node_modules
 web/dist
 web/.angular
 ios
+macos
 TrackerKit
 server/TrackerApi.Tests
 scripts

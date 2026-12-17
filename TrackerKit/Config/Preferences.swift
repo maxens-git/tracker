@@ -2,10 +2,11 @@
 //  Preferences.swift
 //  Tracker
 //
-//  Clés @AppStorage partagées et canal de notification choisi sur l'appareil.
+//  Clés @AppStorage partagées, canal de notification choisi sur l'appareil et apparence.
 //
 
 import Foundation
+import SwiftUI
 
 /// Clé partagée pour @AppStorage entre le point d'entrée et les réglages.
 enum AppStorageKeys {
@@ -52,5 +53,32 @@ enum NotificationPreferences {
     static var delivery: NotificationDelivery {
         get { savedDelivery ?? .disabled }
         set { UserDefaults.standard.set(newValue.rawValue, forKey: AppStorageKeys.notificationDelivery) }
+    }
+}
+
+/// Apparence choisie dans les réglages.
+enum AppAppearance: String, CaseIterable, Identifiable {
+    /// Suit le mode clair / sombre du système (comportement par défaut).
+    case system
+    case light
+    case dark
+
+    var id: String { rawValue }
+
+    /// Schéma à imposer à la hiérarchie de vues, `nil` pour suivre le système.
+    var colorScheme: ColorScheme? {
+        switch self {
+        case .system: nil
+        case .light: .light
+        case .dark: .dark
+        }
+    }
+
+    var label: String {
+        switch self {
+        case .system: "Système"
+        case .light: "Clair"
+        case .dark: "Sombre"
+        }
     }
 }

@@ -5,9 +5,8 @@
 //  Lance une lecture en streaming (en un clic, d'une source précise ou en reprise)
 //  et expose son état aux écrans : chargement, échec, lecture en cours.
 //
-//  Commun à iOS et macOS. Chaque app fournit sa propre `PlaybackSession` (le lecteur
-//  vidéo de la plateforme), avec :
-//    init(url:target:magnet:fileName:release:startAt:preferences:onSaved:), `id`, `target`, `stop()`.
+//  Commun à iOS et macOS (la session de lecture est dans TrackerKit/Playback) ; chaque
+//  app présente son propre écran de lecteur quand `state` passe à `.playing`.
 //
 
 import Foundation

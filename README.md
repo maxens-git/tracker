@@ -9,7 +9,8 @@ server/TrackerApi/        API ASP.NET Core (Controllers, Data, Dtos, Models, Ser
 server/TrackerApi.Tests/  tests de régression de l'API (xUnit)
 web/                      client web Angular
 ios/                      client iOS SwiftUI : vues, lecteur KSPlayer (+ ios/Tests : régressions)
-TrackerKit/               code Swift commun iOS / macOS : Models, Services, ViewModels, Config
+macos/                    client macOS SwiftUI : lecture en lien direct (KSPlayer), sans transcodage
+TrackerKit/               code Swift commun iOS / macOS : Models, Services, ViewModels, Playback, Config
 scripts/                  déploiement, scripts ponctuels, init de la base et de Prowlarr en dev
 Dockerfile                image unique : build du web + de l'API
 ```
@@ -18,7 +19,8 @@ Dockerfile                image unique : build du web + de l'API
 
 - **Backend** : API ASP.NET Core (C#) + MySQL via EF Core. Sert aussi les fichiers statiques du client web, donc une seule appli à déployer.
 - **Client web** (`web/`) : Angular + PrimeNG.
-- **Client iOS** (`ios/`) : app SwiftUI. Le code hors vues (modèles, services, ViewModels) est dans `TrackerKit/`, compilé directement par l'app (et par la future app macOS). Elle appelle TMDB directement pour les métadonnées (affiches, titres...) et l'API pour l'état perso (vu / aimé / listes).
+- **Client iOS** (`ios/`) : app SwiftUI. Le code hors vues (modèles, services, ViewModels) est dans `TrackerKit/`, compilé directement par les apps iOS et macOS. Elle appelle TMDB directement pour les métadonnées (affiches, titres...) et l'API pour l'état perso (vu / aimé / listes).
+- **Client macOS** (`macos/`) : accueil, recherche, fiches et lecture. Le lien AllDebrid est lu tel quel par KSPlayer : son 5.1 (EAC3, DTS…), HEVC et HDR sans la conversion du lecteur web.
 - **Base de données** : MySQL, tourne à part (pas dans le docker-compose).
 
 ## Intégrations externes
