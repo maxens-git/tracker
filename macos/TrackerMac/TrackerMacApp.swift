@@ -7,10 +7,13 @@
 //  EAC3, DTS, HEVC et HDR lus tels quels).
 //
 
+import AppKit
 import SwiftUI
+import UserNotifications
 
 @main
 struct TrackerMacApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @AppStorage(AppStorageKeys.appearance) private var appearance = AppAppearance.system
 
     init() {
@@ -22,13 +25,16 @@ struct TrackerMacApp: App {
         WindowGroup("Tracker", id: "main") {
             RootView()
                 .preferredColorScheme(appearance.colorScheme)
-                .frame(minWidth: 900, minHeight: 600)
+                .frame(minWidth: 980, minHeight: 640)
         }
+        .defaultSize(width: 1320, height: 860)
         .commands {
             SidebarCommands()
+            ToolbarCommands()
+            GoCommands()
         }
 
-        // Lecteur dans sa propre fenêtre : redimensionnable, plein écran natif (⌃⌘F).
+        // Lecteur dans sa propre fenêtre : redimensionnable, plein écran natif (F ou ⌃⌘F).
         Window("Lecture", id: PlayerWindow.id) {
             PlayerWindow(launcher: .shared)
                 .preferredColorScheme(.dark)
@@ -39,6 +45,22 @@ struct TrackerMacApp: App {
 
         Settings {
             SettingsView()
+                .preferredColorScheme(appearance.colorScheme)
         }
+    }
+}
+
+/// Alertes de sortie affichées même quand l'app est au premier plan.
+final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        UNUserNotificationCenter.current().delegate = self
+    }
+
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter,
+                                            willPresent notification: UNNotification) async
+        -> UNNotificationPresentationOptions {
+        [.banner, .sound]
     }
 }

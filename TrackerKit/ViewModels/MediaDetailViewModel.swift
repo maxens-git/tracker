@@ -238,6 +238,11 @@ final class MediaDetailViewModel {
             .map { episodeTarget(season: $0.seasonNumber, episode: 1) }
     }
 
+    /// Cible de lecture d'un épisode précis (choix d'une autre source, par exemple).
+    func streamTarget(season: Int, episode: Int) -> StreamTarget {
+        episodeTarget(season: season, episode: episode)
+    }
+
     /// ▶ d'un épisode : reprise s'il est entamé, sinon lecture en un clic.
     func playEpisode(_ episode: TMDBEpisode) {
         let target = episodeTarget(season: episode.seasonNumber, episode: episode.episodeNumber)
