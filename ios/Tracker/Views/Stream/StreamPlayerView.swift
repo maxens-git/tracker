@@ -233,8 +233,7 @@ private struct GlassPlayerView: View {
                         .font(.body.weight(.semibold))
                         .frame(width: 44, height: 44)
                 }
-                .buttonStyle(.glass(.clear))
-                .buttonBorderShape(.circle)
+                .modifier(TopBarGlassButton())
                 .accessibilityLabel("Fermer le lecteur")
 
                 VStack(alignment: .leading, spacing: 2) {
@@ -260,8 +259,7 @@ private struct GlassPlayerView: View {
                         .font(.body.weight(.semibold))
                         .frame(width: 44, height: 44)
                 }
-                .buttonStyle(.glass(.clear))
-                .buttonBorderShape(.circle)
+                .modifier(TopBarGlassButton())
                 .accessibilityLabel("Informations de lecture")
                 .accessibilityAddTraits(showInfo ? .isSelected : [])
 
@@ -292,8 +290,7 @@ private struct GlassPlayerView: View {
                 .font(.body.weight(.semibold))
                 .frame(width: 44, height: 44)
         }
-        .buttonStyle(.glass(.clear))
-        .buttonBorderShape(.circle)
+        .modifier(TopBarGlassButton())
         .accessibilityLabel("Audio, sous-titres et format d'image")
     }
 
@@ -507,5 +504,18 @@ private struct SubtitleOverlay: View {
             }
         }
         .padding(.horizontal, 32)
+    }
+}
+
+/// Pastille ronde des boutons de la barre du haut. `.buttonStyle(.glass)` ajoute sa propre marge autour du
+/// label, ce qui rendait ces boutons plus gros que le sélecteur AirPlay (vue UIKit, sans marge) : on applique
+/// donc le verre directement sur le cadre de 44 pt, comme pour AirPlay.
+private struct TopBarGlassButton: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .buttonStyle(.plain)
+            .foregroundStyle(.white)
+            .contentShape(.circle)
+            .glassEffect(.clear.interactive(), in: .circle)
     }
 }
