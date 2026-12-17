@@ -1,24 +1,21 @@
 //
-//  PlayerWindow.swift
+//  PlayerOverlay.swift
 //  TrackerMac
 //
-//  Fenêtre du lecteur : vidéo KSPlayer (lien direct AllDebrid, aucun transcodage) et
+//  Lecteur, affiché par-dessus la fenêtre principale : vidéo KSPlayer (lien direct AllDebrid, aucun transcodage) et
 //  contrôles en Liquid Glass qui apparaissent au mouvement de la souris.
 //
 //  Clavier : espace (lecture / pause), ← / → (±10 s), ⇧← / ⇧→ (±60 s), ↑ / ↓ (volume),
-//  M (son), I (informations), N (épisode suivant), F (plein écran), Échap.
+//  M (son), I (informations), N (épisode suivant), F (plein écran),
+//  Échap (quitte le plein écran, puis ferme le lecteur).
 //
 
 import AppKit
 import KSPlayer
 import SwiftUI
 
-struct PlayerWindow: View {
-    static let id = "player"
-
+struct PlayerOverlay: View {
     let launcher: PlaybackLauncher
-
-    @Environment(\.dismissWindow) private var dismissWindow
 
     var body: some View {
         ZStack {
@@ -40,14 +37,7 @@ struct PlayerWindow: View {
             }
         }
         .ignoresSafeArea()
-        .frame(minWidth: 720, minHeight: 405)
-        .preferredColorScheme(.dark)
-        // Lecture fermée (bouton, fin…) : la fenêtre se ferme avec.
-        .onChange(of: launcher.isPresented) { _, presented in
-            if !presented { dismissWindow(id: Self.id) }
-        }
-        // Fenêtre fermée (⌘W, bouton rouge) : la lecture s'arrête et la position est enregistrée.
-        .onDisappear { launcher.close() }
+        .environment(\.colorScheme, .dark)
     }
 }
 
@@ -230,7 +220,7 @@ private struct PlayerView: View {
             }
             .buttonStyle(.glass)
             .buttonBorderShape(.circle)
-            .help("Fermer le lecteur (⌘W)")
+            .help("Fermer le lecteur (Échap)")
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(session.target.title).font(.headline).lineLimit(1)
@@ -282,8 +272,11 @@ private struct PlayerView: View {
             playNext(next)
         case "f": toggleFullScreen()
         case .escape:
-            guard let window = NSApp.keyWindow else { return .ignored }
-            if window.styleMask.contains(.fullScreen) { window.toggleFullScreen(nil) } else { window.performClose(nil) }
+            if let window = NSApp.keyWindow, window.styleMask.contains(.fullScreen) {
+                window.toggleFullScreen(nil)
+            } else {
+                close()
+            }
         default: return .ignored
         }
         return .handled

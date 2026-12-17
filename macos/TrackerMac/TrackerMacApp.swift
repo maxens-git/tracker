@@ -34,15 +34,6 @@ struct TrackerMacApp: App {
             GoCommands()
         }
 
-        // Lecteur dans sa propre fenêtre : redimensionnable, plein écran natif (F ou ⌃⌘F).
-        Window("Lecture", id: PlayerWindow.id) {
-            PlayerWindow(launcher: .shared)
-                .preferredColorScheme(.dark)
-        }
-        .windowStyle(.hiddenTitleBar)
-        .defaultSize(width: 1280, height: 720)
-        .restorationBehavior(.disabled)
-
         Settings {
             SettingsView()
                 .preferredColorScheme(appearance.colorScheme)
@@ -57,6 +48,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+
+    /// Fermeture de l'app pendant une lecture : dernière sauvegarde de la position.
+    func applicationWillTerminate(_ notification: Notification) {
+        PlaybackLauncher.shared.close()
+    }
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter,
                                             willPresent notification: UNNotification) async

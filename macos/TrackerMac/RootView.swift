@@ -19,10 +19,27 @@ struct RootView: View {
     @State private var tmdbReady = !AppConfig.tmdbApiKey.isEmpty
     @State private var bootstrapError: NetworkError?
 
-    @Environment(\.openWindow) private var openWindow
     private let launcher = PlaybackLauncher.shared
 
     var body: some View {
+        ZStack {
+            content
+            // Lecteur dans la fenêtre, par-dessus tout (barre latérale comprise).
+            if launcher.isPresented {
+                PlayerOverlay(launcher: launcher)
+                    .transition(.opacity)
+                    .zIndex(1)
+            }
+        }
+        .animation(.easeInOut(duration: 0.3), value: launcher.isPresented)
+        .toolbarVisibility(launcher.isPresented ? .hidden : .automatic, for: .windowToolbar)
+        .task { await loadRemoteSettings() }
+        .task { await lists.load() }
+        .onChange(of: selection) { path = NavigationPath() }
+        .focusedSceneValue(\.sidebarSelection, $selection)
+    }
+
+    private var content: some View {
         NavigationSplitView {
             sidebar
         } detail: {
@@ -36,14 +53,6 @@ struct RootView: View {
                 bootstrapView
             }
         }
-        .task { await loadRemoteSettings() }
-        .task { await lists.load() }
-        // Une lecture lancée depuis n'importe quel écran ouvre la fenêtre du lecteur.
-        .onChange(of: launcher.isPresented) { _, presented in
-            if presented { openWindow(id: PlayerWindow.id) }
-        }
-        .onChange(of: selection) { path = NavigationPath() }
-        .focusedSceneValue(\.sidebarSelection, $selection)
     }
 
     // ── Barre latérale ────────────────────────────────────────────────────
@@ -75,11 +84,6 @@ struct RootView: View {
             }
         }
         .navigationSplitViewColumnWidth(min: 190, ideal: 220, max: 300)
-        .safeAreaInset(edge: .bottom) {
-            if launcher.isPresented, case .playing(let session) = launcher.state {
-                NowPlayingBar(session: session) { openWindow(id: PlayerWindow.id) }
-            }
-        }
     }
 
     private func row(_ item: SidebarItem, count: Int? = nil) -> some View {
@@ -140,34 +144,6 @@ struct RootView: View {
             if error.isCancellation { return }
             bootstrapError = error as? NetworkError ?? .transport(error)
         }
-    }
-}
-
-/// Lecture en cours, en bas de la barre latérale : ramène la fenêtre du lecteur.
-private struct NowPlayingBar: View {
-    let session: PlaybackSession
-    let show: () -> Void
-
-    var body: some View {
-        Button(action: show) {
-            HStack(spacing: 10) {
-                PosterImage(path: session.target.posterPath, size: "w92", cornerRadius: 4)
-                    .frame(width: 28)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(session.target.title).font(.callout.weight(.medium)).lineLimit(1)
-                    Text(session.target.episodeCode ?? "En lecture")
-                        .font(.caption).foregroundStyle(.secondary)
-                }
-                Spacer(minLength: 0)
-                Image(systemName: session.isPlaying ? "waveform" : "pause.fill")
-                    .symbolEffect(.variableColor.iterative, isActive: session.isPlaying)
-                    .foregroundStyle(.tint)
-            }
-            .padding(10)
-            .background(.regularMaterial, in: .rect(cornerRadius: 10))
-            .padding(10)
-        }
-        .buttonStyle(.plain)
     }
 }
 
