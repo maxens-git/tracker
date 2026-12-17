@@ -47,6 +47,30 @@ enum OrientationLock {
         apply(.portrait, rotateTo: .portrait)
     }
 
+    /// Sortie du lecteur : repasse en portrait et n'appelle `completion` qu'une fois la rotation terminée.
+    /// Fermer le lecteur pendant la rotation faisait réapparaître les écrans en paysage puis les
+    /// redimensionnait en portrait sous l'animation de fermeture (effet de zoom).
+    static func portrait(then completion: @escaping @MainActor () -> Void) {
+        let wasLandscape = isLandscape
+        portrait()
+        guard wasLandscape else { return completion() }
+        Task { @MainActor in
+            // La scène bascule en portrait au début de la rotation (1 s max)…
+            for _ in 0..<20 where isLandscape {
+                try? await Task.sleep(for: .milliseconds(50))
+            }
+            // … puis on laisse l'animation de rotation se terminer.
+            try? await Task.sleep(for: .milliseconds(350))
+            completion()
+        }
+    }
+
+    private static var isLandscape: Bool {
+        UIDevice.current.userInterfaceIdiom == .phone && UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .contains { $0.effectiveGeometry.interfaceOrientation.isLandscape }
+    }
+
     private static func apply(_ mask: UIInterfaceOrientationMask, rotateTo: UIInterfaceOrientationMask?) {
         guard UIDevice.current.userInterfaceIdiom == .phone, AppDelegate.orientationMask != mask else { return }
         AppDelegate.orientationMask = mask

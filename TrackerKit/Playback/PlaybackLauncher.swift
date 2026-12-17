@@ -38,6 +38,8 @@ final class PlaybackLauncher {
     /// Épisode suivant d'une cible, fourni par la fiche de série ouverte (seule à connaître les saisons).
     @ObservationIgnored private var nextEpisodeProvider: (owner: ObjectIdentifier, next: (StreamTarget) -> StreamTarget?)?
     @ObservationIgnored private var task: Task<Void, Never>?
+    /// Invalide une fermeture en attente de la rotation (voir `close()`).
+    @ObservationIgnored private var closeToken = 0
 
     func nextEpisode(after target: StreamTarget) -> StreamTarget? {
         nextEpisodeProvider?.next(target)
@@ -92,10 +94,21 @@ final class PlaybackLauncher {
     func close() {
         task?.cancel()
         if case .playing(let session) = state { session.stop() }
+        closeToken += 1
         #if os(iOS)
-        // Avant la fermeture : l'app réapparaît directement en portrait, à la bonne largeur.
-        OrientationLock.portrait()
+        // Rotation en portrait d'abord, fermeture ensuite : l'app réapparaît directement à la bonne
+        // taille. Une relance ou une autre fermeture pendant l'attente annule celle-ci.
+        let token = closeToken
+        OrientationLock.portrait { [weak self] in
+            guard let self, self.closeToken == token else { return }
+            self.finishClose()
+        }
+        #else
+        finishClose()
         #endif
+    }
+
+    private func finishClose() {
         let wasOpen = isPresented
         state = .idle
         if wasOpen { closeRevision += 1 }
@@ -104,6 +117,7 @@ final class PlaybackLauncher {
     private func launch(_ target: StreamTarget, message: String,
                         resolve: @escaping () async throws -> (String, StreamResolveResult, Double, ReleaseInfo?)) {
         task?.cancel()
+        closeToken += 1
         if case .playing(let session) = state { session.stop() }
         state = .loading(target, message: message)
         task = Task {
