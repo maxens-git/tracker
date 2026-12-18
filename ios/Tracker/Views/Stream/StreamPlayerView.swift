@@ -495,15 +495,26 @@ private struct SubtitleOverlay: View {
                         .scaledToFit()
                         .frame(maxHeight: 160)
                 } else if let text = part.text {
-                    Text(AttributedString(text))
+                    Text(Self.withoutOutline(text))
                         .font(.title3.weight(.semibold))
                         .foregroundStyle(.white)
                         .multilineTextAlignment(.center)
-                        .shadow(color: .black.opacity(0.9), radius: 2, x: 1, y: 1)
+                        // Ombre douce et centrée : lisible sur fond clair sans dessiner de contour noir.
+                        .shadow(color: .black.opacity(0.45), radius: 6)
                 }
             }
         }
         .padding(.horizontal, 32)
+    }
+
+    /// Les styles ASS/SSA ajoutent un contour (`Outline`) et une ombre nette : on les retire.
+    private static func withoutOutline(_ text: NSAttributedString) -> AttributedString {
+        let cleaned = NSMutableAttributedString(attributedString: text)
+        let range = NSRange(location: 0, length: cleaned.length)
+        for key: NSAttributedString.Key in [.strokeColor, .strokeWidth, .shadow] {
+            cleaned.removeAttribute(key, range: range)
+        }
+        return AttributedString(cleaned)
     }
 }
 
